@@ -160,7 +160,14 @@ const groundUnder=(s,x,y,t)=>{let g=roomAt(s).deep||0;for(const b of BOX)if(!b.m
 
 /* ---------- Sound ---------- */
 let AC=null,muted=store.get('muted')===true;
-function audio(){if(AC){AC.resume();return}try{AC=new(window.AudioContext||webkitAudioContext)()}catch(e){AC=null}}
+// iPhones treat Web Audio like a ringtone and mute it in silent mode, unless the page asks for playback.
+// Playback also pauses other music, so the game only asks for it while its own sound is on.
+const session=()=>{try{if(navigator.audioSession)navigator.audioSession.type=muted?'ambient':'playback'}catch(e){}};
+// iOS can pause sound at any time (a permission question, a call, another tab), so keep asking for it back
+const wake=()=>{if(AC&&AC.state!='running')try{AC.resume()?.catch?.(()=>{})}catch(e){}};
+function audio(){session();if(!AC)try{AC=new(window.AudioContext||webkitAudioContext)()}catch(e){AC=null}wake()}
+for(const n of['touchend','pointerup','click'])addEventListener(n,wake,true);
+setInterval(()=>{if(!document.hidden&&(state=='fly'||state=='count'))wake()},700);
 function tone(f,d=.18,type='triangle',g=.16,to=f){if(!AC||muted)return;const o=AC.createOscillator(),a=AC.createGain(),t=AC.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);a.gain.setValueAtTime(g,t);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(a).connect(AC.destination);o.start();o.stop(t+d)}
 // Wind: each course has its own, unless the player chose another one for it
 let gust=null,gustT=0,trial=0;
@@ -169,7 +176,7 @@ const windStop=()=>{if(gust){gust.stop();gust=null}};
 function windStart(){windStop();if(!AC||muted||windKind()=='off')return;gust=Wind.start(AC,AC.destination,windKind());gustT=AC.currentTime}
 function windStep(speed,turn){if(!gust)return;const t=AC.currentTime,dt=t-gustT;if(dt<.05)return;gustT=t;gust.step(t,Math.min(dt,.2),speed,turn)}
 const drawMute=()=>{$('sound').innerHTML='<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>'+(muted?'<path d="M16 9l6 6M22 9l-6 6"/>':'<path d="M16 9q2 3 0 6M19 6q4 6 0 12"/>')+'</svg>'};drawMute();
-$('sound').onclick=()=>{muted=!muted;store.set('muted',muted);drawMute();if(state=='fly'||state=='count')windStart()};
+$('sound').onclick=()=>{muted=!muted;store.set('muted',muted);session();drawMute();if(state=='fly'||state=='count')windStart()};
 
 /* ---------- Steering ---------- */
 let mode='drag', flip=store.get('invert')===true;
@@ -263,7 +270,7 @@ function begin(){
   if(best){ghost=plane(FOLDS.find(f=>f.id==best.f)||fold,'#7fd0ff',true);scene.add(ghost)}
   $('bGhost').hidden=!best;camS=null;awake();lastRoom=null;lastN=0;hints=[...HINTS];windStart();
 }
-$('goTilt').onclick=async()=>{audio();$('goTilt').disabled=true;const ok=await askTilt();$('goTilt').disabled=false;
+$('goTilt').onclick=async()=>{audio();$('goTilt').disabled=true;const ok=await askTilt();wake();$('goTilt').disabled=false;
   if(ok){mode='tilt';begin()}else noTilt('No tilt signal came through, so use your thumb instead.')};
 $('goDrag').onclick=()=>{audio();mode='drag';begin()};
 $('again').onclick=$('restart').onclick=()=>{audio();begin()};
@@ -274,7 +281,7 @@ const drawWind=()=>{$('wind').textContent='Wind: '+Wind.NAMES[windKind()]};
 $('wind').onclick=()=>{const k=Object.keys(Wind.NAMES);store.set('wind.'+course.id,k[(k.indexOf(windKind())+1)%k.length]);drawWind();audio();windStart();trial=performance.now()}; // plays a short sample
 $('pause').onclick=pause;$('resume').onclick=resume;
 $('invert').onclick=()=>{flip=!flip;store.set('invert',flip);$('invert').textContent=flip?'Climb: tip away from you':'Climb: tip towards you'};
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else wake()});
 screen.orientation?.addEventListener?.('change',()=>{if(mode=='tilt')pause()});
 let HINTS=[[2,()=>mode=='tilt'?'Lean the phone to steer':touch?'Drag to steer':'Steer with arrow keys or drag'],[38,()=>mode=='tilt'?(flip?'Tip it away to climb':'Tip it towards you to climb'):'Up climbs, down dives'],[88,()=>'Hoops in a row speed you up'],[130,()=>'Diving gains speed']],hints=[],lastRoom=null,lastN=0;
 
@@ -360,4 +367,4 @@ function frame(now){
   draw(dt);
 }
 function start(){castRivals();load(COURSES.find(c=>c.id==store.get('course'))||COURSES[0]);drawCourses();drawFolds();dress();describe();requestAnimationFrame(frame)}
-window.foldwing={step,pilot,fresh,FOLDS,COURSES,load,get boxes(){return BOX.length},get runs(){return runs},get gust(){return gust&&gust.id},get P(){return P},set auto(v){input=()=>pilot(P,v)},draw,begin,tick,go(){state='fly'},tilt,onTilt,level,info:()=>({calls:R.info.render.calls,tris:R.info.render.triangles,state,mode})};
+window.foldwing={step,pilot,fresh,FOLDS,COURSES,load,get boxes(){return BOX.length},get runs(){return runs},get gust(){return gust&&gust.id},get audio(){return AC},get P(){return P},set auto(v){input=()=>pilot(P,v)},draw,begin,tick,go(){state='fly'},tilt,onTilt,level,info:()=>({calls:R.info.render.calls,tris:R.info.render.triangles,state,mode})};

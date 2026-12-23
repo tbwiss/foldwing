@@ -17,6 +17,7 @@ A paper plane race for your phone, made with plain HTML, CSS and JavaScript. Til
 - Rising paper flecks mark warm air, which lifts you.
 - With tilt, your grip at the end of the countdown counts as level. You can flip the climb direction in the pause menu.
 - The wind sound follows your speed and turns. Each course has its own, and you can change it in the pause menu.
+- On an iPhone, the game plays sound even in silent mode, and pauses other music while its own sound is on. Use the speaker button to mute it.
 - Lock screen rotation on your phone, because rotating the screen pauses the race.
 
 Best times and ghosts are stored in the browser (`localStorage`), so they stay on that device.
