@@ -14,8 +14,15 @@ A paper plane race for your phone, made with plain HTML, CSS and JavaScript. Til
 
 - Diving gains speed, climbing costs speed.
 - Hoops give a boost that grows with each one you hit in a row.
+- Flying close behind another plane puts you in its slipstream, which pulls you along. It starts working a few seconds into the race.
+- Fly into a **?** box to pick up an item. Use it by tapping anywhere (tilt), tapping the round button (drag) or pressing space.
+  - **Paper ball:** flies at the next plane ahead and sends it spinning.
+  - **Gust:** blows nearby planes aside and slows them.
+  - **Paper clip:** protects you from the next hit or bump.
+- Green rings are shortcuts: much faster, but narrow. Hitting the rim costs time.
 - Rising paper flecks mark warm air, which lifts you.
 - With tilt, your grip at the end of the countdown counts as level. You can flip the climb direction in the pause menu.
+- **Steering** (start screen and pause menu) sets how strongly the plane reacts: Gentle, Normal or Quick.
 - The wind sound follows your speed and turns. Each course has its own, and you can change it in the pause menu.
 - On an iPhone, the game plays sound even in silent mode, and pauses other music while its own sound is on. Use the speaker button to mute it.
 - Lock screen rotation on your phone, because rotating the screen pauses the race.
@@ -51,6 +58,8 @@ js/wind.js                  the six wind sounds, generated live
 js/game.js                  flight rules, steering, drawing, race logic
 js/courses/house.js         course 1: The house
 js/courses/winter-fair.js   course 2: Winter fair
+js/courses/island.js        course 3: Lost island
+js/courses/city.js          course 4: Big city
 vendor/three.min.js         three.js r160
 ```
 
@@ -69,7 +78,9 @@ Everything is placed by `s` (distance along the course), `x` (across, -13 to 13)
 | `wind` | Default wind sound: `glide`, `flutter`, `whoosh`, `breeze`, `sky`, `howl` or `off` |
 | `bends` | `[from, to, degrees]`, positive turns right |
 | `rooms` | Sections with their name, range and colours. `open` removes the short indoor view distance, `snow` adds snowfall, `lux` dims the light, `deep` sets the ground height for shadows |
-| `hoops` | `[s, x, y]` in flying order |
+| `hoops` | `[s, x, y]` in flying order. Item boxes are placed between them automatically |
+| `tubes` | Shortcuts as `[from, to, x, y]`. Keep them clear of obstacles, because planes inside ignore collisions |
+| `tubeColor` | Colour of the shortcut's cage |
 | `build` | Function that builds the scenery |
 
 Helpers for the build function:
@@ -77,11 +88,12 @@ Helpers for the build function:
 - `box(s0, s1, x0, x1, y0, y1, color, hard)` draws a box that bends with the course. `hard` makes it solid.
 - `put(geometry, color, s, x, y, rotation, scale)` places any three.js geometry.
 - `solid(s0, s1, x0, x1, y0, y1, move)` adds an invisible obstacle. `move(t)` returns `[dx, dy]` for moving ones.
-- `mover(object, s, x, y, fn)` adds something animated.
+- `mover(object, s, x, y, fn)` adds something animated, `swing(...)` something on a rope.
+- `groundStrip`, `hall` and `wallGate` make open ground, a room and a wall with an opening.
 - `AIR.push([s, x, y, radius])` adds warm air.
 - `glowing(() => { ... })` draws the pieces inside it as light sources.
 
-The rivals' flights are worked out from the hoops when the course loads, so nothing needs recording. Changing a layout makes old ghosts wrong, so change `save` when you do.
+The rivals find their own way by aiming at the hoops, so nothing needs recording. Fly every plane through a new course to check that no obstacle sits on the line between two hoops. Changing a layout makes old ghosts wrong, so change `save` when you do.
 
 ## Tune the rivals
 
@@ -92,6 +104,7 @@ The six rivals are the `RIVALS` list in `js/game.js`, shared by all courses.
 | `fold` | Which plane they fly |
 | `cruise` | Speed, the main thing to change |
 | `skill` | How sharply they steer, 0 to 1 |
+| `dare` | How many shortcuts they take in a race |
 | `off`, `wob` | How far beside the hoops they aim, and how unsteady they are |
 | `s`, `x` | Start position. Slower planes start further ahead |
 

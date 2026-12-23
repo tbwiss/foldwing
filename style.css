@@ -18,7 +18,7 @@ button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
 #bar{position:relative;height:6px;border-radius:3px;background:#ffffff70;margin:12px 6px 0}
 #bar i{position:absolute;top:50%;width:12px;height:12px;margin:-6px;border-radius:50%;border:2px solid var(--ink)}
 #speed{position:absolute;left:16px;bottom:14px;font-size:28px;line-height:1}
-#combo{position:absolute;right:16px;bottom:14px;font-size:28px;line-height:1}
+#combo{position:absolute;left:16px;bottom:50px;font-size:28px;line-height:1}
 #speed small,#combo small{font-size:16px}
 #say{position:absolute;left:16px;right:16px;top:25%;text-align:center;font-size:30px;line-height:1.1;opacity:0;transition:opacity .2s}
 #say.on{opacity:1}
@@ -54,3 +54,9 @@ h1+p{margin:10px 0 0;color:#fff;text-shadow:0 2px 0 #23305e,0 0 4px #23305e,0 0 
 claude-share{position:absolute;top:10px;right:10px}
 #oops{position:fixed;left:16px;right:16px;top:30%;z-index:9;max-width:440px;margin:auto;padding:18px;background:var(--paper);border:2px solid var(--ink);border-radius:12px;user-select:text;-webkit-user-select:text}
 #oops p{margin:0 0 12px;overflow-wrap:anywhere}
+#hud #item{position:absolute;right:16px;bottom:18px;width:84px;height:84px;border-radius:50%;border:3px solid var(--ink);background:var(--sun)}
+#item svg{width:50px;height:50px;fill:none}
+#draft{position:absolute;left:0;right:0;bottom:22%;text-align:center;font-size:24px}
+#feel{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px;align-items:center;margin-bottom:12px;font-size:17px}
+#feel button{min-height:44px;background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:0 2px}
+#feel button[aria-checked=true]{border-color:var(--ink);background:var(--sun)}

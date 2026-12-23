@@ -1,6 +1,7 @@
 // The house: from the study out to the rooftops
 // Placement is (s along the course, x across, y up). Helpers such as box, put and solid are in ../game.js
 COURSES.push({id:'house',n:'The house',wind:'flutter',save:'best1',len:1400,sub:'Race six rivals from the study to the rooftops',chip:'#f2b04a',build:buildHouse,
+  tubes:[[324,392,-.5,5.4],[918,1008,-1.5,8.7],[1122,1226,-.5,14.2]],
   bends:[[130,220,60],[260,330,-50],[350,430,55],[480,560,-70],[610,690,65],[710,765,-75],[775,840,80],[880,960,-60],[985,1050,50],[1130,1220,-65],[1250,1340,60]],
   rooms:[
  {n:'The study',a:-40,b:230,fog:'#f0b767',wall:'#f2b04a',low:'#c9772e',floor:'#8f4f2b',ceil:'#ffe3ad'},
