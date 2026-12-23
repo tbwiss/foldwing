@@ -10,7 +10,7 @@ const COURSES=[];
 /* ---------- Course: a curved line, everything is placed by (s along, x across, y up) ---------- */
 const W=13, H=20;
 // Everything below belongs to the course being flown; load() fills it from COURSES
-let course,LEN,END,BENDS,ROOMS,HOOPS,PX,PZ,TH,AIR,BOX,chunks,root,parts,movers,hoopMeshes,airs,rivalRun,best;
+let course,LEN,END,BENDS,ROOMS,HOOPS,PX,PZ,TH,AIR,BOX,chunks,root,parts,movers,hoopMeshes,airs,runs,best;
 const curv=s=>{for(const[a,b,d]of BENDS)if(s>=a&&s<b){return d*Math.PI/180/(b-a)*(1-Math.cos((s-a)/(b-a)*2*Math.PI))}return 0};
 function layLine(){PX=[];PZ=[];TH=[];let x=0,z=0,h=0;for(let i=-40;i<=END;i++){PX.push(x);PZ.push(z);TH.push(h);x+=Math.sin(h);z-=Math.cos(h);h+=curv(i)}}
 const at=s=>{const u=clamp(s+40,0,PX.length-2),i=Math.floor(u),f=u-i;return[lerp(PX[i],PX[i+1],f),lerp(PZ[i],PZ[i+1],f),lerp(TH[i],TH[i+1],f)]};
@@ -62,10 +62,19 @@ function step(p,ix,iy){
     if((p.x-h.x)**2+(p.y-h.y)**2<HR*HR){p.got++;p.combo++;p.best=Math.max(p.best,p.combo);p.v+=4+Math.min(p.combo,8)*.55;p.ev='hoop'}else p.combo=0}
   return p.s>=LEN;
 }
+// The six rivals, fastest first. off is how far beside each hoop they aim, wob how unsteady they fly,
+// s and x where they start: slower planes get a head start
+const RIVALS=[
+ {n:'Mira',color:'#b78bff',fold:'stunt',cruise:23.8,skill:.96,s:2,x:-3,off:.5,wob:0},
+ {n:'Nils',color:'#5fe0a0',fold:'dart',cruise:23.4,skill:.88,s:4,x:3.2,off:-.8,wob:.04},
+ {n:'Ida',color:'#ff9a3c',fold:'stunt',cruise:21,skill:.8,s:8,x:-5.5,off:1.3,wob:.08},
+ {n:'Rosa',color:'#ff7aa2',fold:'glider',cruise:22,skill:.68,s:11,x:5.5,off:-1.6,wob:.06},
+ {n:'Otto',color:'#e4483b',fold:'dart',cruise:20,skill:.68,s:15,x:-2.5,off:2.3,wob:.12},
+ {n:'Bruno',color:'#3d6fd1',fold:'glider',cruise:19.8,skill:.66,s:18,x:2.8,off:-2.5,wob:.12}];
 // Rival pilot: aims at the next hoop, looking a little ahead
-function pilot(p,skill){
+function pilot(p,skill,off=0,wob=0){
   const h=HOOPS[p.hoop]||{s:LEN+40,x:0,y:9}, d=Math.max(7,h.s-p.s)/p.v, k=curv(p.s+4);
-  const ix=clamp(((h.x-p.x)/(d*.75)+k*p.v*p.v*.36)/p.f.turn,-1,1), iy=clamp(((h.y-p.y)/(d*.75)+p.f.sink)/12,-1,1);
+  const ix=clamp(((h.x+off-p.x)/(d*.75)+k*p.v*p.v*.36)/p.f.turn+Math.sin(p.t*1.7+off)*wob,-1,1), iy=clamp(((h.y-p.y)/(d*.75)+p.f.sink)/12,-1,1);
   return[ix*skill,iy*skill];
 }
 
@@ -141,7 +150,10 @@ function plane(f,color,ghost){
   const g=new THREE.Group();
   g.add(make(tri,new THREE.MeshLambertMaterial({color,map:sheet,side:THREE.DoubleSide,flatShading:true,...o})),make(keel,new THREE.MeshLambertMaterial({color:ghost?color:'#c9d3e6',side:THREE.DoubleSide,flatShading:true,...o})));
   g.rotation.order='YXZ';return g}
-let me=null; let rival=null;
+let me=null; // A name that floats above a plane
+function tag(text,color){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d'),write=()=>{g.clearRect(0,0,256,64);g.font='44px "Patrick Hand",sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=10;g.strokeStyle='#23305e';g.strokeText(text,128,32);g.fillStyle=color;g.fillText(text,128,32)};write();
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;document.fonts?.load('44px "Patrick Hand"').then(()=>{write();t.needsUpdate=true}).catch(()=>{});const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,fog:false,depthWrite:false}));s.scale.set(4,1,1);scene.add(s);return s}
+let rivals=null, ghostTag=null; // rivals: one plane and name tag for each of RIVALS
 let ghost=null;
 const shade=new THREE.Mesh(new THREE.CircleGeometry(1,20),new THREE.MeshBasicMaterial({color:'#23102e',transparent:true,opacity:.35,depthWrite:false}));shade.rotation.order='YXZ';scene.add(shade);
 const groundUnder=(s,x,y,t)=>{let g=roomAt(s).deep||0;for(const b of BOX)if(!b.move&&s>b.s0-.3&&s<b.s1+.3&&x>b.x0-.3&&x<b.x1+.3&&b.y1<=y+.3&&b.y1>g)g=b.y1;return g};
@@ -202,8 +214,9 @@ async function askTilt(){
 /* ---------- Race ---------- */
 let camS=null, state='menu', fold=FOLDS.find(f=>f.id==store.get('fold'))||FOLDS[0], P=fresh(fold), acc=0, clock=0, countT=0, trail=[], endT=0, lock=null;
 const REC=6;
-// The rival's flight is worked out from the course, so it always fits
-function flyRival(){const v=course.rival,p=fresh({...FOLDS.find(f=>f.id==v.fold),cruise:v.cruise}),r=[];let i=0;while(i<60*200){const[a,b]=pilot(p,v.skill);if(i%REC==0)r.push([p.s,p.x,p.y,p.roll]);i++;if(step(p,a,b))break}r.push([p.s,p.x,p.y,0]);return{t:p.t,r,p}}
+// A rival's flight is worked out from the course, so it always fits
+function flyRival(v){const p=fresh({...FOLDS.find(f=>f.id==v.fold),cruise:v.cruise}),r=[];p.s=v.s;p.x=v.x;let i=0;while(i<60*200){const[a,b]=pilot(p,v.skill,v.off,v.wob);if(i%REC==0)r.push([p.s,p.x,p.y,p.roll]);i++;if(step(p,a,b))break}r.push([p.s,p.x,p.y,0]);return{t:p.t,r,p,v}}
+function castRivals(){rivals=RIVALS.map(v=>{const o=plane(FOLDS.find(f=>f.id==v.fold),v.color),dot=document.createElement('i');dot.style.background=v.color;$('bar').prepend(dot);scene.add(o);return{o,dot,tag:tag(v.n,v.color)}})}
 const readBest=c=>{const b=store.get(c.save);return b&&Array.isArray(b.r)&&b.t>0?b:null};
 const sample=(run,t)=>{const u=t/(REC*DT),i=Math.min(run.r.length-1,Math.floor(u)),a=run.r[i],b=run.r[i+1]||a,f=clamp(u-i,0,1);return a.map((v,k)=>lerp(v,b[k],f))};
 const timeAt=(run,s)=>{let a=0,b=run.r.length-1;while(b-a>1){const m=(a+b)>>1;run.r[m][0]<s?a=m:b=m}const p=run.r[a],q=run.r[b];return(a+clamp((s-p[0])/((q[0]-p[0])||1),0,1))*REC*DT};
@@ -219,14 +232,14 @@ function load(c){
   chunks={};
   hoopMeshes=HOOPS.map(h=>{const m=new THREE.Mesh(hoopGeo,new THREE.MeshBasicMaterial({color:'#ffe14d'}));place(m,h.s,h.x,h.y);root.add(m);return m});
   airs=AIR.map(a=>{const m=new THREE.InstancedMesh(fleck,fm,18);m.frustumCulled=false;m.userData={a,s:a[0]};root.add(m);return m});
-  if(rival)scene.remove(rival);rival=plane(FOLDS.find(f=>f.id==c.rival.fold),c.rival.color);rival.visible=false;scene.add(rival);$('bRival').style.background=c.rival.color;
   if(ghost)scene.remove(ghost);ghost=null;
-  rivalRun=flyRival();best=readBest(c);
+  runs=c.runs??=RIVALS.map(flyRival);best=readBest(c);
   const f=ROOMS[0];scene.fog.color.set(f.fog);document.body.style.background=f.fog;$('sub').textContent=c.sub;camS=null;
 }
 function drawCourses(){$('courses').innerHTML=COURSES.map(c=>{const b=readBest(c);return`<button role="radio" id="course-${c.id}" aria-checked="${c==course}" style="--c:${c.chip}">${c.n}<small>${b?'Best '+fmt(b.t):'Not flown yet'}</small></button>`}).join('');
   for(const c of COURSES)$('course-'+c.id).onclick=()=>{if(c==course)return;store.set('course',c.id);load(c);drawCourses();$('course-'+c.id).focus()}}
 
+const nth=n=>n+(['th','st','nd','rd'][n]||'th');
 function dress(){if(me)scene.remove(me);me=plane(fold,'#ffffff');scene.add(me)}
 function describe(){$('note').textContent=fold.t+(extra?' '+extra:'')}
 function drawFolds(){
@@ -240,7 +253,7 @@ async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catc
 function begin(){
   P=fresh(fold);acc=0;trail=[];countT=3.2;state='count';show('hud');drop();
   hoopMeshes.forEach(m=>{m.material.color.set('#ffe14d');m.scale.setScalar(1);m.visible=true});
-  if(ghost)scene.remove(ghost);ghost=null;
+  if(ghost)scene.remove(ghost);ghost=null;if(!ghostTag)ghostTag=tag('Your best','#7fd0ff');
   if(best){ghost=plane(FOLDS.find(f=>f.id==best.f)||fold,'#7fd0ff',true);scene.add(ghost)}
   $('bGhost').hidden=!best;camS=null;awake();lastRoom=null;lastN=0;hints=[...HINTS];
 }
@@ -260,11 +273,10 @@ let HINTS=[[2,()=>mode=='tilt'?'Lean the phone to steer':touch?'Drag to steer':'
 function finish(){
   state='done';endT=0;const t=P.t,old=best?.t;trail.push([P.s,P.x,P.y,0]);
   const record=!best||t<best.t; if(record){best={t,f:fold.id,r:trail.map(a=>a.map(v=>+v.toFixed(2)))};store.set(course.save,best)}
-  const d=t-rivalRun.t;
-  $('verdict').textContent=d<0?(record&&old?'New best!':'You beat '+course.rival.n+'!'):(record&&old?'New best!':course.rival.n+' got there first');
-  $('total').textContent=fmt(t);
-  const row=(a,b)=>`<span>${a}</span><b>${b}</b>`, sg=v=>(v<0?'-':'+')+Math.abs(v).toFixed(1)+' s';
-  $('rows').innerHTML=row('Against '+course.rival.n,sg(d))+(old?row('Against your best',sg(t-old)):'')+row('Hoops',P.got+' of '+HOOPS.length)+row('Longest streak',P.best)+row('Bumps',P.hits);
+  const table=[...runs.map(r=>({n:r.v.n,t:r.t,c:r.v.color})),{n:'You',t,c:'#ffffff',me:true}].sort((a,b)=>a.t-b.t),place=table.findIndex(e=>e.me)+1;
+  $('verdict').textContent=place==1?'You won!':nth(place)+' place';
+  $('rows').innerHTML=table.map((e,i)=>`<span class="${e.me?'me':''}"><i style="background:${e.c}"></i>${i+1}. ${e.n}</span><b class="${e.me?'me':''}">${fmt(e.t)}</b>`).join('');
+  $('total').textContent=(record?(old?'New best, '+(old-t).toFixed(1)+' s faster. ':'First time recorded. '):(t-old).toFixed(1)+' s off your best. ')+P.got+' of '+HOOPS.length+' hoops, '+P.hits+(P.hits==1?' bump.':' bumps.');
   const nx=COURSES[(COURSES.indexOf(course)+1)%COURSES.length];$('next').textContent='Fly '+nx.n[0].toLowerCase()+nx.n.slice(1);$('next').onclick=()=>{audio();store.set('course',nx.id);load(nx);begin()};
   show('done');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.3),i*110));try{lock?.release()}catch(e){}
 }
@@ -281,7 +293,13 @@ function draw(dt){
   if(P.t-P.hitAt<.5&&!menu)me.rotation.z+=Math.sin(P.t*50)*.35;
   // shadow on whatever is below
   const g=groundUnder(s,x,y,t);place(shade,s,x,g+.07);shade.rotation.x=-Math.PI/2;const hgt=y-g;shade.scale.setScalar(clamp(1.5-hgt*.04,.6,1.5));shade.material.opacity=clamp(.5-hgt*.022,.08,.5);
-  rival.visible=!menu;if(!menu){const r=sample(rivalRun,P.t+(state=='done'?endT:0));pose(rival,r[0],r[1],r[2],r[3],0);rival.visible=r[0]-s>-3&&r[0]-s<200&&r[0]<LEN+1;if(ghost){const q=sample(best,P.t);pose(ghost,q[0],q[1],q[2],q[3],0);ghost.visible=q[0]-s>-4}}
+  for(const[i,v]of rivals.entries()){v.o.visible=v.tag.visible=false;if(menu)continue;
+    const q=sample(runs[i],P.t+(state=='done'?endT:0)),d=q[0]-s;if(d<-3||d>200||q[0]>LEN+1)continue;
+    // step aside a little instead of flying through the player
+    const near=clamp(1-Math.abs(d)/5,0,1),dx=q[1]-x,gap=Math.hypot(dx,q[2]-y),X=q[1]+(gap<2.4?(2.4-gap)*near*(dx<0?-1:1):0);
+    pose(v.o,q[0],X,q[2],q[3],0);v.o.visible=true;v.tag.visible=d<75;if(v.tag.visible){world(q[0],X,q[2]+1.5,v.tag.position);const k=clamp(.45+Math.max(0,d+7)*.035,.5,2);v.tag.scale.set(4*k,k,1)}}
+  if(ghostTag)ghostTag.visible=false;
+  if(ghost){ghost.visible=false;if(!menu&&state!='done'){const q=sample(best,P.t),d=q[0]-s;pose(ghost,q[0],q[1],q[2],q[3],0);ghost.visible=d>-3;ghostTag.visible=d>1&&d<75;world(q[0],q[1],q[2]+1.5,ghostTag.position)}}
   // camera
   const tall=cam.aspect<1, back=menu?(tall?7.5:5.5):tall?8.6:7;
   const tx=x*.82,ty=clamp(y+1.9,1.6,H-1);
@@ -304,8 +322,10 @@ function draw(dt){
 }
 function hud(){
   $('time').textContent=fmt(P.t);const s=clamp(P.s,0,LEN);
-  $('bMe').style.left=s/LEN*100+'%';$('bRival').style.left=clamp(sample(rivalRun,P.t)[0],0,LEN)/LEN*100+'%';if(best)$('bGhost').style.left=clamp(sample(best,P.t)[0],0,LEN)/LEN*100+'%';
-  if(P.s>20){const d=P.t-timeAt(rivalRun,s);$('gap').textContent=(d<0?'Ahead of ':'Behind ')+course.rival.n+' '+Math.abs(d).toFixed(1)+' s'}else $('gap').textContent='';
+  $('bMe').style.left=s/LEN*100+'%';const at=runs.map(r=>sample(r,P.t)[0]);at.forEach((v,i)=>rivals[i].dot.style.left=clamp(v,0,LEN)/LEN*100+'%');if(best)$('bGhost').style.left=clamp(sample(best,P.t)[0],0,LEN)/LEN*100+'%';
+  // place, and the time to the plane in front (or behind, when leading)
+  const gaps=runs.map((r,i)=>({n:r.v.n,d:P.t-timeAt(r,s),ahead:at[i]>P.s})),front=gaps.filter(g=>g.ahead).sort((a,b)=>a.d-b.d),back=gaps.filter(g=>!g.ahead).sort((a,b)=>b.d-a.d),g=front[0]||back[0];
+  if(P.s>20){$('pos').innerHTML=nth(front.length+1)+' <small>of '+(runs.length+1)+'</small>';$('gap').textContent=g.n+' '+Math.abs(g.d).toFixed(1)+' s '+(front.length?'ahead':'behind')}else{$('pos').textContent='';$('gap').textContent=''}
   $('speed').innerHTML=Math.round(P.v)+' <small>km/h</small>';$('combo').innerHTML=P.combo>1?P.combo+' <small>in a row</small>':'';
 }
 function tick(){ // one fixed step of the race
@@ -329,5 +349,5 @@ function frame(now){
   if(state!='menu'&&state!='done')hud();
   draw(dt);
 }
-function start(){load(COURSES.find(c=>c.id==store.get('course'))||COURSES[0]);drawCourses();drawFolds();dress();describe();requestAnimationFrame(frame)}
-window.foldwing={step,pilot,fresh,FOLDS,COURSES,load,get boxes(){return BOX.length},get rivalRun(){return rivalRun},get P(){return P},set auto(v){input=()=>pilot(P,v)},draw,begin,tick,go(){state='fly'},tilt,onTilt,level,info:()=>({calls:R.info.render.calls,tris:R.info.render.triangles,state,mode})};
+function start(){castRivals();load(COURSES.find(c=>c.id==store.get('course'))||COURSES[0]);drawCourses();drawFolds();dress();describe();requestAnimationFrame(frame)}
+window.foldwing={step,pilot,fresh,FOLDS,COURSES,load,get boxes(){return BOX.length},get runs(){return runs},get P(){return P},set auto(v){input=()=>pilot(P,v)},draw,begin,tick,go(){state='fly'},tilt,onTilt,level,info:()=>({calls:R.info.render.calls,tris:R.info.render.triangles,state,mode})};

@@ -1,7 +1,6 @@
 // Winter fair: from the pine forest to the bell square
 // Placement is (s along the course, x across, y up). Helpers such as box, put and solid are in ../game.js
-COURSES.push({id:'snow',n:'Winter fair',save:'best2',len:1600,sub:'Race Nils’s green dart from the pine forest to the bell square',chip:'#9fd4f2',build:buildSnow,
-  rival:{n:'Nils',color:'#5fe0a0',fold:'dart',cruise:21.5,skill:.72},
+COURSES.push({id:'snow',n:'Winter fair',save:'best2',len:1600,sub:'Race six rivals from the pine forest to the bell square',chip:'#9fd4f2',build:buildSnow,
   bends:[[70,160,55],[190,290,-65],[330,410,60],[430,530,-70],[590,680,50],[720,810,-45],[835,940,60],[985,1060,-50],[1110,1180,45],[1215,1270,-55],[1310,1400,65],[1450,1520,-50],[1535,1590,25]],
   rooms:[
    {n:'The pine forest',a:-40,b:300,fog:'#b9d3f5',open:1,snow:1},

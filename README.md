@@ -1,6 +1,6 @@
 # Foldwing
 
-A paper plane race for your phone, made with plain HTML, CSS and JavaScript. Tilt the phone to steer, fly through hoops, ride warm air, and race a rival and the ghost of your best run.
+A paper plane race for your phone, made with plain HTML, CSS and JavaScript. Tilt the phone to steer, fly through hoops, ride warm air, and race six rivals and the ghost of your best run.
 
 **Play:** https://tbwiss.github.io/foldwing/
 
@@ -64,7 +64,6 @@ Everything is placed by `s` (distance along the course), `x` (across, -13 to 13)
 | `bends` | `[from, to, degrees]`, positive turns right |
 | `rooms` | Sections with their name, range and colours. `open` removes the short indoor view distance, `snow` adds snowfall, `lux` dims the light, `deep` sets the ground height for shadows |
 | `hoops` | `[s, x, y]` in flying order |
-| `rival` | Name, colour, `fold` (plane), `cruise` (speed) and `skill` (0 to 1) |
 | `build` | Function that builds the scenery |
 
 Helpers for the build function:
@@ -76,7 +75,19 @@ Helpers for the build function:
 - `AIR.push([s, x, y, radius])` adds warm air.
 - `glowing(() => { ... })` draws the pieces inside it as light sources.
 
-The rival's flight is worked out from the hoops when the course loads, so nothing needs recording. Changing a layout makes old ghosts wrong, so change `save` when you do.
+The rivals' flights are worked out from the hoops when the course loads, so nothing needs recording. Changing a layout makes old ghosts wrong, so change `save` when you do.
+
+## Tune the rivals
+
+The six rivals are the `RIVALS` list in `js/game.js`, shared by all courses.
+
+| Field | Meaning |
+|---|---|
+| `fold` | Which plane they fly |
+| `cruise` | Speed, the main thing to change |
+| `skill` | How sharply they steer, 0 to 1 |
+| `off`, `wob` | How far beside the hoops they aim, and how unsteady they are |
+| `s`, `x` | Start position. Slower planes start further ahead |
 
 ## Credits
 
