@@ -162,8 +162,14 @@ const groundUnder=(s,x,y,t)=>{let g=roomAt(s).deep||0;for(const b of BOX)if(!b.m
 let AC=null,muted=store.get('muted')===true;
 function audio(){if(AC){AC.resume();return}try{AC=new(window.AudioContext||webkitAudioContext)()}catch(e){AC=null}}
 function tone(f,d=.18,type='triangle',g=.16,to=f){if(!AC||muted)return;const o=AC.createOscillator(),a=AC.createGain(),t=AC.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);a.gain.setValueAtTime(g,t);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(a).connect(AC.destination);o.start();o.stop(t+d)}
+// Wind: each course has its own, unless the player chose another one for it
+let gust=null,gustT=0,trial=0;
+const windKind=()=>{const k=store.get('wind.'+course.id);return Wind.NAMES[k]?k:course.wind};
+const windStop=()=>{if(gust){gust.stop();gust=null}};
+function windStart(){windStop();if(!AC||muted||windKind()=='off')return;gust=Wind.start(AC,AC.destination,windKind());gustT=AC.currentTime}
+function windStep(speed,turn){if(!gust)return;const t=AC.currentTime,dt=t-gustT;if(dt<.05)return;gustT=t;gust.step(t,Math.min(dt,.2),speed,turn)}
 const drawMute=()=>{$('sound').innerHTML='<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>'+(muted?'<path d="M16 9l6 6M22 9l-6 6"/>':'<path d="M16 9q2 3 0 6M19 6q4 6 0 12"/>')+'</svg>'};drawMute();
-$('sound').onclick=()=>{muted=!muted;store.set('muted',muted);drawMute()};
+$('sound').onclick=()=>{muted=!muted;store.set('muted',muted);drawMute();if(state=='fly'||state=='count')windStart()};
 
 /* ---------- Steering ---------- */
 let mode='drag', flip=store.get('invert')===true;
@@ -255,15 +261,17 @@ function begin(){
   hoopMeshes.forEach(m=>{m.material.color.set('#ffe14d');m.scale.setScalar(1);m.visible=true});
   if(ghost)scene.remove(ghost);ghost=null;if(!ghostTag)ghostTag=tag('Your best','#7fd0ff');
   if(best){ghost=plane(FOLDS.find(f=>f.id==best.f)||fold,'#7fd0ff',true);scene.add(ghost)}
-  $('bGhost').hidden=!best;camS=null;awake();lastRoom=null;lastN=0;hints=[...HINTS];
+  $('bGhost').hidden=!best;camS=null;awake();lastRoom=null;lastN=0;hints=[...HINTS];windStart();
 }
 $('goTilt').onclick=async()=>{audio();$('goTilt').disabled=true;const ok=await askTilt();$('goTilt').disabled=false;
   if(ok){mode='tilt';begin()}else noTilt('No tilt signal came through, so use your thumb instead.')};
 $('goDrag').onclick=()=>{audio();mode='drag';begin()};
 $('again').onclick=$('restart').onclick=()=>{audio();begin()};
-$('toMenu').onclick=$('quit').onclick=()=>{state='menu';show('menu');describe();drawCourses();camS=null};
-function pause(){if(state!='fly'&&state!='count')return;state='pause';show('hud','paused');drop();$('invert').textContent=flip?'Climb: tip away from you':'Climb: tip towards you'}
-function resume(){audio();show('hud');countT=3.2;lastN=0;state='count'}
+$('toMenu').onclick=$('quit').onclick=()=>{state='menu';windStop();show('menu');describe();drawCourses();camS=null};
+function pause(){if(state!='fly'&&state!='count')return;state='pause';show('hud','paused');drop();windStop();trial=0;drawWind();$('invert').textContent=flip?'Climb: tip away from you':'Climb: tip towards you'}
+function resume(){audio();windStart();show('hud');countT=3.2;lastN=0;state='count'}
+const drawWind=()=>{$('wind').textContent='Wind: '+Wind.NAMES[windKind()]};
+$('wind').onclick=()=>{const k=Object.keys(Wind.NAMES);store.set('wind.'+course.id,k[(k.indexOf(windKind())+1)%k.length]);drawWind();audio();windStart();trial=performance.now()}; // plays a short sample
 $('pause').onclick=pause;$('resume').onclick=resume;
 $('invert').onclick=()=>{flip=!flip;store.set('invert',flip);$('invert').textContent=flip?'Climb: tip away from you':'Climb: tip towards you'};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
@@ -271,7 +279,7 @@ screen.orientation?.addEventListener?.('change',()=>{if(mode=='tilt')pause()});
 let HINTS=[[2,()=>mode=='tilt'?'Lean the phone to steer':touch?'Drag to steer':'Steer with arrow keys or drag'],[38,()=>mode=='tilt'?(flip?'Tip it away to climb':'Tip it towards you to climb'):'Up climbs, down dives'],[88,()=>'Hoops in a row speed you up'],[130,()=>'Diving gains speed']],hints=[],lastRoom=null,lastN=0;
 
 function finish(){
-  state='done';endT=0;const t=P.t,old=best?.t;trail.push([P.s,P.x,P.y,0]);
+  state='done';endT=0;windStop();const t=P.t,old=best?.t;trail.push([P.s,P.x,P.y,0]);
   const record=!best||t<best.t; if(record){best={t,f:fold.id,r:trail.map(a=>a.map(v=>+v.toFixed(2)))};store.set(course.save,best)}
   const table=[...runs.map(r=>({n:r.v.n,t:r.t,c:r.v.color})),{n:'You',t,c:'#ffffff',me:true}].sort((a,b)=>a.t-b.t),place=table.findIndex(e=>e.me)+1;
   $('verdict').textContent=place==1?'You won!':nth(place)+' place';
@@ -345,9 +353,11 @@ function frame(now){
     if(countT<=.2){if(mode=='tilt')level();state='fly';say('Fly!',.7,true);tone(880,.35)}}
   if(state=='fly'){acc+=dt;while(acc>=DT&&state=='fly'){acc-=DT;tick()}}
   if(state=='done'){endT+=dt;P.s=Math.min(LEN+70,P.s+P.v*dt*Math.max(0,1-endT/5));P.y+=(11-P.y)*dt;P.roll*=.97;P.vy*=.96}
+  if(state=='fly'||state=='count')windStep(clamp((P.v-10)/34,0,1),P.roll);
+  if(state=='pause'&&gust){const u=(now-trial)/3500;if(u>1)windStop();else windStep(.3+.6*Math.sin(Math.max(0,u)*Math.PI),0)}
   if(sayT>0&&(sayT-=dt)<=0)$('say').className=$('say').className.replace('on','');
   if(state!='menu'&&state!='done')hud();
   draw(dt);
 }
 function start(){castRivals();load(COURSES.find(c=>c.id==store.get('course'))||COURSES[0]);drawCourses();drawFolds();dress();describe();requestAnimationFrame(frame)}
-window.foldwing={step,pilot,fresh,FOLDS,COURSES,load,get boxes(){return BOX.length},get runs(){return runs},get P(){return P},set auto(v){input=()=>pilot(P,v)},draw,begin,tick,go(){state='fly'},tilt,onTilt,level,info:()=>({calls:R.info.render.calls,tris:R.info.render.triangles,state,mode})};
+window.foldwing={step,pilot,fresh,FOLDS,COURSES,load,get boxes(){return BOX.length},get runs(){return runs},get gust(){return gust&&gust.id},get P(){return P},set auto(v){input=()=>pilot(P,v)},draw,begin,tick,go(){state='fly'},tilt,onTilt,level,info:()=>({calls:R.info.render.calls,tris:R.info.render.triangles,state,mode})};

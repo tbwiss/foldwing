@@ -16,6 +16,7 @@ A paper plane race for your phone, made with plain HTML, CSS and JavaScript. Til
 - Hoops give a boost that grows with each one you hit in a row.
 - Rising paper flecks mark warm air, which lifts you.
 - With tilt, your grip at the end of the countdown counts as level. You can flip the climb direction in the pause menu.
+- The wind sound follows your speed and turns. Each course has its own, and you can change it in the pause menu.
 - Lock screen rotation on your phone, because rotating the screen pauses the race.
 
 Best times and ghosts are stored in the browser (`localStorage`), so they stay on that device.
@@ -43,13 +44,14 @@ Later pushes to `main` update the site by themselves.
 ```
 index.html                  page markup and script order
 style.css                   menus and in-race display
+js/wind.js                  the six wind sounds, generated live
 js/game.js                  flight rules, steering, drawing, race logic
 js/courses/house.js         course 1: The house
 js/courses/winter-fair.js   course 2: Winter fair
 vendor/three.min.js         three.js r160
 ```
 
-The scripts are classic scripts that share one global scope, so the order in `index.html` matters: three.js, `game.js`, the courses, then `start()`.
+The scripts are classic scripts that share one global scope, so the order in `index.html` matters: three.js, `wind.js`, `game.js`, the courses, then `start()`.
 
 ## Add a course
 
@@ -61,6 +63,7 @@ Everything is placed by `s` (distance along the course), `x` (across, -13 to 13)
 | Field | Meaning |
 |---|---|
 | `len` | Length of the course |
+| `wind` | Default wind sound: `glide`, `flutter`, `whoosh`, `breeze`, `sky`, `howl` or `off` |
 | `bends` | `[from, to, degrees]`, positive turns right |
 | `rooms` | Sections with their name, range and colours. `open` removes the short indoor view distance, `snow` adds snowfall, `lux` dims the light, `deep` sets the ground height for shadows |
 | `hoops` | `[s, x, y]` in flying order |
