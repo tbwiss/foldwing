@@ -22,7 +22,7 @@ A paper plane race for your phone, made with plain HTML, CSS and JavaScript. Til
 - Green rings are shortcuts: much faster, but narrow. Hitting the rim costs time.
 - Rising paper flecks mark warm air, which lifts you.
 - With tilt, your grip at the end of the countdown counts as level. You can flip the climb direction in the pause menu.
-- **Steering** (start screen and pause menu) sets how strongly the plane reacts: Gentle, Normal or Quick.
+- The settings page (top right on the front page) holds tilt or drag, how strongly the plane reacts, climb direction and wind sound.
 - The wind sound follows your speed and turns. Each course has its own, and you can change it in the pause menu.
 - On an iPhone, the game plays sound even in silent mode, and pauses other music while its own sound is on. Use the speaker button to mute it.
 - Lock screen rotation on your phone, because rotating the screen pauses the race.
@@ -56,6 +56,8 @@ Browsers may keep the site's files for about 10 minutes. Before each push that c
 ```
 index.html                  page markup and script order
 style.css                   menus and in-race display
+img/                        course pictures for the front page
+js/lang.js                  all texts in German, and the language switch
 js/wind.js                  the six wind sounds, generated live
 js/game.js                  flight rules, steering, drawing, race logic
 preview.jpg                 picture shown when the link is shared
@@ -66,9 +68,11 @@ js/courses/city.js          course 4: Big city
 vendor/three.min.js         three.js r160
 ```
 
-The scripts are classic scripts that share one global scope, so the order in `index.html` matters: three.js, `wind.js`, `game.js`, the courses, then `start()`.
+The scripts are classic scripts that share one global scope, so the order in `index.html` matters: three.js, `lang.js`, `wind.js`, `game.js`, the courses, then `start()`.
 
 ## Add a course
+
+Each course needs a picture for the front page at `img/<id>.jpg`, about 520 × 330 pixels.
 
 1. Copy a file in `js/courses` and give the course a new `id`, `n` (name) and `save` (storage key for the best run).
 2. Add a `<script>` tag for it in `index.html`, before `start()`.
@@ -78,6 +82,7 @@ Everything is placed by `s` (distance along the course), `x` (across, -13 to 13)
 | Field | Meaning |
 |---|---|
 | `len` | Length of the course |
+| `view` | Where along the course the front page shows the plane, 30 if left out |
 | `wind` | Default wind sound: `glide`, `flutter`, `whoosh`, `breeze`, `sky`, `howl` or `off` |
 | `bends` | `[from, to, degrees]`, positive turns right |
 | `rooms` | Sections with their name, range and colours. `open` removes the short indoor view distance, `snow` adds snowfall, `lux` dims the light, `deep` sets the ground height for shadows |
@@ -97,6 +102,12 @@ Helpers for the build function:
 - `glowing(() => { ... })` draws the pieces inside it as light sources.
 
 The rivals find their own way by aiming at the hoops, so nothing needs recording. Fly every plane through a new course to check that no obstacle sits on the line between two hoops. Changing a layout makes old ghosts wrong, so change `save` when you do, and `id` too if old challenge links should stop working.
+
+## Languages
+
+The game starts in the phone's language (German or English), and players can switch at the top of the start screen. The English text in the code is the key, and `js/lang.js` holds the translations. A missing translation shows in English.
+
+When you add a course, add its name and room names to `js/lang.js` too. To add a language, extend `LANGS` and `WORDS`.
 
 ## Tune the rivals
 

@@ -1,6 +1,6 @@
 // Lost island: from the beach through jungle, temple and volcano to the bay
 // Placement is (s along the course, x across, y up). Helpers such as box, put and solid are in ../game.js
-COURSES.push({id:'island',n:'Lost island',wind:'breeze',save:'best3',len:1500,sub:'Race six rivals from the beach to the pirate bay',chip:'#7fd8b4',build:buildIsland,tubeColor:'#8a5a34',
+COURSES.push({id:'island',n:'Lost island',wind:'breeze',save:'best3',len:1500,chip:'#7fd8b4',build:buildIsland,tubeColor:'#8a5a34',
   tubes:[[504,594,-1.5,12],[1074,1130,-3.5,6.5],[1314,1392,1.5,13.1]],
   bends:[[60,150,-50],[175,265,60],[300,380,-65],[400,470,55],[520,600,-45],[620,700,60],[745,840,-55],[860,940,50],[975,1050,-60],[1075,1150,55],[1210,1310,-50],[1350,1450,45]],
   rooms:[

@@ -1,6 +1,6 @@
 // Big city: from the avenue through subway, store and building site to the skyline
 // Placement is (s along the course, x across, y up). Helpers such as box, put and solid are in ../game.js
-COURSES.push({id:'city',n:'Big city',wind:'sky',save:'best4',len:1650,sub:'Race six rivals from the avenue to the skyline',chip:'#ff9f8a',build:buildCity,tubeColor:'#5b6480',
+COURSES.push({id:'city',n:'Big city',wind:'sky',save:'best4',len:1650,chip:'#ff9f8a',build:buildCity,tubeColor:'#5b6480',
   tubes:[[564,632,-.5,4.3],[1086,1164,4.5,7.6],[1350,1428,1.5,8.7]],
   bends:[[80,160,60],[190,270,-60],[310,400,65],[430,520,-70],[600,680,50],[700,780,-55],[830,920,60],[950,1040,-50],[1100,1190,-60],[1230,1320,65],[1370,1450,-55],[1500,1600,45]],
   rooms:[

@@ -13,45 +13,51 @@
 <meta name="theme-color" content="#f2b25c">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
-<canvas id="view" aria-label="Paper plane race"></canvas>
+<canvas id="view" aria-label="Paper plane race" data-ta="Paper plane race"></canvas>
 
 <div id="hud" hidden>
   <div id="top">
     <div><div id="line"><span id="pos"></span><span id="time">0:00.0</span></div><div id="gap"></div></div>
-    <button id="sound" aria-label="Sound on or off"></button>
-    <button id="pause" aria-label="Pause"><svg width="20" height="20" fill="currentColor"><path d="M3 2h5v16H3zM12 2h5v16h-5z"/></svg></button>
+    <button id="sound" aria-label="Sound on or off" data-ta="Sound on or off"></button>
+    <button id="pause" aria-label="Pause" data-ta="Pause"><svg width="20" height="20" fill="currentColor"><path d="M3 2h5v16H3zM12 2h5v16h-5z"/></svg></button>
   </div>
   <div id="bar"><i id="bGhost" style="background:#7fd0ff"></i><i id="bDuel" style="background:#ffd23c" hidden></i><i id="bMe" style="background:#fff"></i></div>
   <div id="say" role="status"></div>
-  <div id="draft" hidden>Slipstream</div>
+  <div id="draft" hidden data-t="Slipstream">Slipstream</div>
   <div id="speed"></div><div id="combo"></div>
   <button id="item" hidden></button>
 </div>
 <div id="stick" hidden><i></i></div>
 
-<main id="menu" class="screen">
-  <div><h1>Foldwing</h1><p id="sub"></p></div>
-  <div class="card">
-    <div id="courses" role="radiogroup" aria-label="Choose a course"></div>
-    <div id="folds" role="radiogroup" aria-label="Choose a fold"></div>
+<main id="menu">
+  <header>
+    <h1>Foldwing</h1>
+    <div id="langs" role="radiogroup" aria-label="Language" data-ta="Language"></div>
+    <button id="gear" aria-label="Settings" data-ta="Settings"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M3 7h9M20 7h3M3 19h3M14 19h9"/><circle cx="16" cy="7" r="3.4"/><circle cx="10" cy="19" r="3.4"/></svg></button>
+  </header>
+  <div id="folds" role="radiogroup" aria-label="Choose a plane" data-ta="Choose a plane"></div>
+  <div id="sheet">
+    <div id="courses" role="radiogroup" aria-label="Choose a course" data-ta="Choose a course"></div>
     <p id="note"></p>
-    <div id="feel" role="radiogroup" aria-label="How quickly the plane reacts"></div>
-    <button class="go" id="goTilt">Fly by tilting</button>
-    <button class="alt" id="goDrag">Fly by dragging</button>
+    <button class="go" id="go" data-t="Fly!">Fly!</button>
   </div>
 </main>
+<section id="settings" class="screen" hidden>
+  <div id="settingsTop"><h2 data-t="Settings">Settings</h2><button id="settled" data-t="Done">Done</button></div>
+  <div id="options"></div>
+</section>
 <section id="paused" class="screen" style="justify-content:center;background:#23305e80" hidden>
   <div class="card">
-    <p style="font-size:34px;line-height:28px">Paused</p>
-    <button class="go" id="resume">Keep flying</button>
+    <p style="font-size:34px;line-height:28px" data-t="Paused">Paused</p>
+    <button class="go" id="resume" data-t="Keep flying">Keep flying</button>
     <button class="alt" id="invert"></button>
     <button class="alt" id="feelNow"></button>
     <button class="alt" id="wind"></button>
-    <button class="alt" id="restart">Start again</button>
-    <button class="alt" id="quit">Back to menu</button>
+    <button class="alt" id="restart" data-t="Start again">Start again</button>
+    <button class="alt" id="quit" data-t="Back to menu">Back to menu</button>
   </div>
 </section>
 <section id="done" class="screen" hidden>
@@ -59,22 +65,22 @@
   <div class="card">
     <div id="rows"></div>
     <p id="total"></p>
-    <button class="go" id="again">Fly again</button>
+    <button class="go" id="again" data-t="Fly again">Fly again</button>
     <button class="alt" id="dare">Challenge a friend</button>
-    <div class="two"><button class="alt" id="next"></button><button class="alt" id="toMenu">Menu</button></div>
+    <div class="two"><button class="alt" id="next"></button><button class="alt" id="toMenu" data-t="Menu">Menu</button></div>
   </div>
 </section>
 <section id="send" class="screen" style="justify-content:center" hidden>
   <div class="card">
-    <p style="font-size:34px;line-height:28px">Challenge a friend</p>
-    <p>They race your best flight on this course. Your flight is inside the link.</p>
-    <label for="who">Your name</label>
-    <input id="who" maxlength="14" autocomplete="nickname" placeholder="A friend">
-    <textarea id="raw" rows="3" readonly hidden aria-label="Challenge text"></textarea>
-    <button class="go" id="share">Send challenge</button>
-    <button class="alt" id="copy">Copy link</button>
+    <p style="font-size:34px;line-height:28px" data-t="Challenge a friend">Challenge a friend</p>
+    <p data-t="They race your best flight on this course. Your flight is inside the link.">They race your best flight on this course. Your flight is inside the link.</p>
+    <label for="who" data-t="Your name">Your name</label>
+    <input id="who" maxlength="14" autocomplete="nickname" placeholder="A friend" data-tp="A friend">
+    <textarea id="raw" rows="3" readonly hidden aria-label="Challenge text" data-ta="Challenge text"></textarea>
+    <button class="go" id="share" data-t="Send challenge">Send challenge</button>
+    <button class="alt" id="copy" data-t="Copy link">Copy link</button>
     <p id="sent" role="status"></p>
-    <button class="alt" id="unsend">Back</button>
+    <button class="alt" id="unsend" data-t="Back">Back</button>
   </div>
 </section>
 
@@ -84,18 +90,20 @@
 addEventListener('error',e=>{
   if(window.foldwingReady||(!e.message&&e.target.tagName!=='SCRIPT'))return;
   document.getElementById('oops').hidden=false;
+  if(/^de/.test(navigator.language)){document.querySelector('#oops p').textContent='Foldwing konnte nicht starten.';document.getElementById('oopsRetry').textContent='Nochmals versuchen'}
   document.getElementById('oopsWhy').textContent=e.message||'Could not load '+e.target.src;
 },true);
 document.getElementById('oopsRetry').onclick=()=>location.replace(location.pathname+'?t='+Date.now());
 </script>
 <!-- Raise v in every link on this page with each release, so browsers never mix old and new files -->
-<script src="vendor/three.min.js?v=8"></script>
-<script src="js/wind.js?v=8"></script>
-<script src="js/game.js?v=8"></script>
-<script src="js/courses/house.js?v=8"></script>
-<script src="js/courses/winter-fair.js?v=8"></script>
-<script src="js/courses/island.js?v=8"></script>
-<script src="js/courses/city.js?v=8"></script>
+<script src="vendor/three.min.js?v=10"></script>
+<script src="js/lang.js?v=10"></script>
+<script src="js/wind.js?v=10"></script>
+<script src="js/game.js?v=10"></script>
+<script src="js/courses/house.js?v=10"></script>
+<script src="js/courses/winter-fair.js?v=10"></script>
+<script src="js/courses/island.js?v=10"></script>
+<script src="js/courses/city.js?v=10"></script>
 <script>start();foldwingReady=true</script>
 </body>
 </html>

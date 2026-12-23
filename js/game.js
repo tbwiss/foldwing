@@ -223,7 +223,7 @@ setInterval(()=>{if(!document.hidden&&(state=='fly'||state=='count'))wake()},700
 function tone(f,d=.18,type='triangle',g=.16,to=f){if(!AC||muted)return;const o=AC.createOscillator(),a=AC.createGain(),t=AC.currentTime;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);a.gain.setValueAtTime(g,t);a.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(a).connect(AC.destination);o.start();o.stop(t+d)}
 // Wind: each course has its own, unless the player chose another one for it
 let gust=null,gustT=0,trial=0;
-const windKind=()=>{const k=store.get('wind.'+course.id);return Wind.NAMES[k]?k:course.wind};
+const windKind=()=>{if(store.get('noWind'))return'off';const k=store.get('wind.'+course.id);return Wind.NAMES[k]?k:course.wind};
 const windStop=()=>{if(gust){gust.stop();gust=null}};
 function windStart(){windStop();if(!AC||muted||windKind()=='off')return;gust=Wind.start(AC,AC.destination,windKind());gustT=AC.currentTime}
 function windStep(speed,turn){if(!gust)return;const t=AC.currentTime,dt=t-gustT;if(dt<.05)return;gustT=t;gust.step(t,Math.min(dt,.2),speed,turn)}
@@ -245,8 +245,19 @@ const wrap=d=>((d+540)%360)-180, curve=v=>{const a=Math.abs(v),z=.06;return a<z?
 const FEEL=[{n:'Gentle',x:40,y:31,d:84,e:1.3},{n:'Normal',x:29,y:22.5,d:66,e:1.18},{n:'Quick',x:26,y:20,d:60,e:1.15}];
 let feel=FEEL[store.get('feel')]||FEEL[1];
 function setFeel(f){feel=f;store.set('feel',FEEL.indexOf(f));drawFeel()}
-function drawFeel(){$('feelNow').textContent='Steering: '+feel.n;$('feel').innerHTML='<span>Steering</span>'+FEEL.map((f,i)=>`<button role="radio" id="feel-${i}" aria-checked="${f==feel}">${f.n}</button>`).join('');FEEL.forEach((f,i)=>$('feel-'+i).onclick=()=>{setFeel(f);$('feel-'+i).focus()})}
+function drawFeel(){$('feelNow').textContent=tr('Steering: {0}',tr(feel.n));drawSettings()}
 $('feelNow').onclick=()=>setFeel(FEEL[(FEEL.indexOf(feel)+1)%FEEL.length]);
+// The settings page: every row is a label, its options, which one is on, and what choosing does
+let control=store.get('control')=='drag'?'drag':'tilt';
+function drawSettings(){
+  const rows=[
+    touch&&!tiltGone&&['Control',['Tilt phone','Drag finger'],control=='tilt'?0:1,i=>{control=i?'drag':'tilt';store.set('control',control)}],
+    ['Reaction',FEEL.map(f=>f.n),FEEL.indexOf(feel),i=>setFeel(FEEL[i])],
+    touch&&!tiltGone&&['Climb',['Tip towards you','Tip away'],flip?1:0,i=>{flip=!!i;store.set('invert',flip)}],
+    ['Wind sound',['Per course','Off'],store.get('noWind')?1:0,i=>store.set('noWind',!!i)]].filter(Boolean);
+  $('options').innerHTML=rows.map(([n,o,on],k)=>`<div role="radiogroup" aria-label="${tr(n)}"><p>${tr(n)}</p><div>${o.map((t,i)=>`<button role="radio" id="set-${k}-${i}" aria-checked="${i==on}">${tr(t)}</button>`).join('')}</div></div>`).join('');
+  rows.forEach(([,o,,go],k)=>o.forEach((t,i)=>$(`set-${k}-${i}`).onclick=()=>{go(i);drawSettings();$(`set-${k}-${i}`)?.focus()}))}
+$('gear').onclick=()=>{drawSettings();show('settings')};$('settled').onclick=()=>{show('menu');drawAll()};
 function input(){
   let x=0,y=0;
   if(mode=='tilt'&&tilt.zero){x=curve(clamp((tilt.x-tilt.zero.x)/feel.x,-1,1));y=curve(clamp(wrap(tilt.p-tilt.zero.p)/feel.y,-1,1))}
@@ -267,9 +278,8 @@ addEventListener('keyup',e=>{keys[e.key.length==1?e.key.toLowerCase():e.key]=fal
 
 /* ---------- Permission for tilt ---------- */
 const touch=matchMedia('(pointer:coarse)').matches;
-const noTilt=(why)=>{$('goTilt').hidden=true;$('goDrag').className='go';$('goDrag').textContent=touch?'Fly by dragging':'Fly with arrow keys or mouse';$('goDrag').style.marginTop=0;extra=why||'';describe()};
-let extra='';
-if(!touch)setTimeout(()=>noTilt(''),0);
+let extra='', tiltGone=!touch; // extra: a message on the front page. tiltGone: no tilt on this device
+const noTilt=why=>{tiltGone=true;extra=why||'';drawAll()};
 const DO=window.DeviceOrientationEvent, DM=window.DeviceMotionEvent;
 async function askTilt(){
   try{
@@ -298,21 +308,21 @@ const ahead=(p,far)=>everyone().filter(o=>o!=p&&o.s>p.s+1&&o.s<p.s+far).sort((a,
 let lastAttack=-9;
 function whack(p,by){
   if(p.t<p.safe)return;
-  if(p.shield){p.shield=false;p.safe=p.t+1;if(p==P){say('Paper clip saved you',1.2);tone(900,.2,'triangle',.14,500)}return}
+  if(p.shield){p.shield=false;p.safe=p.t+1;if(p==P){say(tr('Paper clip saved you'),1.2);tone(900,.2,'triangle',.14,500)}return}
   p.stun=.8;p.hitAt=p.t;p.v=Math.max(6,p.v*.45);p.combo=0;p.safe=p.t+1.6;
-  if(p==P){shake=.5;tone(200,.3,'square',.1,70);try{navigator.vibrate?.(80)}catch(e){}say(by?nameOf(by)+' got you':'Hit',1.1)}
-  else if(by==P){say('You got '+nameOf(p),1.2);tone(660,.12);setTimeout(()=>tone(990,.2),90)}
+  if(p==P){shake=.5;tone(200,.3,'square',.1,70);try{navigator.vibrate?.(80)}catch(e){}say(by?tr('{0} got you',nameOf(by)):tr('Hit'),1.1)}
+  else if(by==P){say(tr('You got {0}',nameOf(p)),1.2);tone(660,.12);setTimeout(()=>tone(990,.2),90)}
 }
 function use(p){
   const it=p.item;if(!it||state!='fly'||p.stun>0)return;p.item=null;const mine=p==P;
   if(it=='clip'){p.shield=true;if(mine)tone(700,.18,'triangle',.14,1050)}
   if(it=='ball'){const to=ahead(p,mine?95:60),m=new THREE.Mesh(ballGeo,ballMat);root.add(m);balls.push({s:p.s+2,x:p.x,y:p.y,v:Math.max(20,p.v)+34,to,by:p,m,age:0});
-    if(mine)tone(420,.16,'triangle',.14,820);if(to==P){lastAttack=P.t;say(nameOf(p)+' throws! Dodge',1);tone(1200,.1,'square',.06);setTimeout(()=>tone(1200,.1,'square',.06),160)}}
+    if(mine)tone(420,.16,'triangle',.14,820);if(to==P){lastAttack=P.t;say(tr('{0} throws! Dodge',nameOf(p)),1);tone(1200,.1,'square',.06);setTimeout(()=>tone(1200,.1,'square',.06),160)}}
   if(it=='gust'){const m=new THREE.Mesh(tor(1,.12),new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,fog:false}));place(m,p.s,p.x,p.y);root.add(m);rings.push({m,age:0,p});if(mine||Math.abs(p.s-P.s)<30)tone(260,.4,'triangle',.12,90);
-    for(const o of everyone())if(o!=p&&o.s>p.s-7&&o.s<p.s+(mine?30:12)&&o.t>o.safe){if(o.shield){o.shield=false;o.safe=o.t+1;continue}o.vx+=(o.x>=p.x?1:-1)*24;o.v=Math.max(7,o.v*.6);o.safe=o.t+.8;if(o==P){say(nameOf(p)+' blew you aside',1.1);shake=.3;lastAttack=P.t}}}
+    for(const o of everyone())if(o!=p&&o.s>p.s-7&&o.s<p.s+(mine?30:12)&&o.t>o.safe){if(o.shield){o.shield=false;o.safe=o.t+1;continue}o.vx+=(o.x>=p.x?1:-1)*24;o.v=Math.max(7,o.v*.6);o.safe=o.t+.8;if(o==P){say(tr('{0} blew you aside',nameOf(p)),1.1);shake=.3;lastAttack=P.t}}}
   if(mine)drawItem();
 }
-function drawItem(){const b=$('item'),i=ITEMS[P.item];b.hidden=!i;if(i){b.innerHTML='<svg viewBox="0 0 40 40" stroke="#23305e" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+i.svg+'</svg>';b.setAttribute('aria-label','Use '+i.n)}}
+function drawItem(){const b=$('item'),i=ITEMS[P.item];b.hidden=!i;if(i){b.innerHTML='<svg viewBox="0 0 40 40" stroke="#23305e" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">'+i.svg+'</svg>';b.setAttribute('aria-label',tr('Use {0}',tr(i.n)))}}
 $('item').addEventListener('pointerdown',e=>{e.stopPropagation();use(P)});
 $('item').onclick=e=>{if(e.detail==0)use(P)}; // from a keyboard
 let shown=store.get('itemsSeen')||0;
@@ -322,7 +332,7 @@ function items(){
     if(!g.gone&&P.s>=g.s&&P.s-P.v*DT*1.5<g.s&&Math.hypot(P.x-g.x,P.y-g.y)<2.7&&!P.item){
       const place=1+runs.filter(q=>q.p.s>P.s).length,q=Math.random();P.item=place==1?(q<.6?'clip':'gust'):place<4?(q<.5?'ball':q<.78?'gust':'clip'):(q<.5?'ball':q<.9?'gust':'clip');
       g.gone=true;drawItem();tone(780,.1);setTimeout(()=>tone(1170,.16),80);
-      say(ITEMS[P.item].n+(shown<4?(mode=='tilt'?'. Tap to use':touch?'. Tap the button':'. Press space'):''),1.4);if(shown<4)store.set('itemsSeen',++shown)}
+      say(tr(shown<4?(mode=='tilt'?'{0}. Tap to use':touch?'{0}. Tap the button':'{0}. Press space'):'{0}',tr(ITEMS[P.item].n)),1.4);if(shown<4)store.set('itemsSeen',++shown)}
     for(const q of runs)if(q.t==null&&q.p.s>=g.s&&q.p.s-q.p.v*DT<g.s&&!q.p.item&&Math.random()<.42){q.p.item=pick3(Math.random());q.wait=q.p.t+1.5+Math.random()*4}}
   // rivals use what they have
   for(const q of runs){const p=q.p;if(q.t!=null||!p.item||p.t<q.wait)continue;
@@ -379,13 +389,13 @@ let challenge=null, duel=null; // challenge: from the link. duel: the same, whil
 let duelPlane=null, duelTag=null;
 addEventListener('hashchange',()=>{if(location.hash.startsWith('#c1.'))location.reload()});
 const esc=t=>String(t).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
-const shareText=()=>'I flew '+course.n+' in '+fmt(best.t)+'. Can you beat me?';
+const shareText=()=>tr('I flew {0} in {1}. Can you beat me?',tr(course.n),fmt(best.t));
 function openSend(){$('who').value=store.get('name')||'';$('sent').textContent='';$('share').hidden=!navigator.share;$('copy').className=navigator.share?'alt':'go';show('send')}
 function link(){const n=cleanName($('who').value);store.set('name',n);return SITE+'#'+packRun(best,n)}
 $('dare').onclick=openSend;$('unsend').onclick=()=>show('done');
-$('share').onclick=async()=>{try{await navigator.share({title:'Foldwing',text:shareText(),url:link()});$('sent').textContent='Sent. Good luck to them!'}catch(e){if(e.name!='AbortError')$('sent').textContent='Sharing did not work here. Copy the link instead.'}};
-$('copy').onclick=async()=>{const t=shareText()+' '+link();try{await navigator.clipboard.writeText(t);$('sent').textContent='Copied. Paste it into any message.'}
-  catch(e){const a=$('raw');a.hidden=false;a.value=t;a.focus();a.select();$('sent').textContent='Copy the text above.'}};
+$('share').onclick=async()=>{try{await navigator.share({title:'Foldwing',text:shareText(),url:link()});$('sent').textContent=tr('Sent. Good luck to them!')}catch(e){if(e.name!='AbortError')$('sent').textContent=tr('Sharing did not work here. Copy the link instead.')}};
+$('copy').onclick=async()=>{const t=shareText()+' '+link();try{await navigator.clipboard.writeText(t);$('sent').textContent=tr('Copied. Paste it into any message.')}
+  catch(e){const a=$('raw');a.hidden=false;a.value=t;a.focus();a.select();$('sent').textContent=tr('Copy the text above.')}};
 
 /* ---------- Courses ----------
    Each file in js/courses adds itself to COURSES */
@@ -402,43 +412,48 @@ function load(c){
   GIFTS=[];for(let i=4;i<HOOPS.length-3;i+=5){const a=HOOPS[i],b=HOOPS[i+1],s=(a.s+b.s)/2,m=new THREE.Mesh(giftGeo,giftMat),g={s,x:(a.x+b.x)/2,y:(a.y+b.y)/2,m};place(m,s,g.x,g.y);root.add(m);GIFTS.push(g)}
   if(ghost)scene.remove(ghost);ghost=null;
   runs=RIVALS.map(newRival);best=readBest(c);duel=challenge&&challenge.id==c.id?challenge:null;
-  const f=ROOMS[0];scene.fog.color.set(f.fog);document.body.style.background=f.fog;$('sub').textContent=duel?duel.n+' challenges you: beat '+fmt(duel.t)+' on '+c.n:c.sub;camS=null;
+  const f=ROOMS[0];scene.fog.color.set(f.fog);document.body.style.background=f.fog;describe();camS=null;
 }
-function drawCourses(){$('courses').innerHTML=COURSES.map(c=>{const b=readBest(c);return`<button role="radio" id="course-${c.id}" aria-checked="${c==course}" style="--c:${c.chip}">${c.n}<small>${b?'Best '+fmt(b.t):'Not flown yet'}</small></button>`}).join('');
-  for(const c of COURSES)$('course-'+c.id).onclick=()=>{if(c==course)return;store.set('course',c.id);load(c);drawCourses();$('course-'+c.id).focus()}}
+function drawCourses(){$('courses').innerHTML=COURSES.map(c=>{const b=readBest(c);return`<button role="radio" id="course-${c.id}" aria-checked="${c==course}" style="background:${c.chip}"><img src="img/${c.id}.jpg" alt=""><span><b>${tr(c.n)}</b>${b?fmt(b.t):tr('New')}</span></button>`}).join('');
+  for(const c of COURSES)$('course-'+c.id).onclick=()=>{if(c==course)return;store.set('course',c.id);load(c);drawCourses();frameMenu();$('course-'+c.id).focus()}}
 
-const nth=n=>n+(['th','st','nd','rd'][n]||'th');
+const nth=n=>lang=='de'?n+'.':n+(['th','st','nd','rd'][n]||'th');
 function dress(){if(me)scene.remove(me);me=plane(fold,'#ffffff');Object.assign(me.userData,outfit(me));me.userData.wake.visible=false;scene.add(me)}
-function describe(){$('note').textContent=fold.t+(extra?' '+extra:'')}
+function setLang(l){lang=l;store.set('lang',l);drawAll()}
+function drawAll(){drawFixed();drawCourses();drawFolds();drawFeel();describe();if(ghostTag){scene.remove(ghostTag);ghostTag=null}
+  $('langs').innerHTML=Object.keys(LANGS).map(l=>`<button role="radio" id="lang-${l}" lang="${l}" aria-label="${LANGS[l]}" aria-checked="${l==lang}">${l.toUpperCase()}</button>`).join('');for(const l in LANGS)$('lang-'+l).onclick=()=>{setLang(l);$('lang-'+l).focus()};if(ready&&framed)frameMenu()}
+// One line above the button: a message or challenge if there is one, else what the chosen plane is like
+function describe(){const n=$('note');n.textContent=extra?tr(extra):duel?tr('{0} challenges you: beat {1} on {2}',duel.n,fmt(duel.t),tr(course.n)):tr(fold.t);n.className=extra||duel?'loud':''}
 function drawFolds(){
   const art={dart:'<path d="M22 2L36 42 24 38zM22 2L8 42l12-4z"/><path d="M22 2l2 36-2 5-2-5z" fill="#bcd6ee"/>',glider:'<path d="M22 6l21 24-19 8zM22 6L1 30l19 8z"/><path d="M22 6l2 32-2 4-2-4z" fill="#bcd6ee"/>',stunt:'<path d="M22 6l15 17 2 17-15-3zM22 6L7 23 5 40l15-3z"/><path d="M37 23l5-5 1 19-4 3zM7 23l-5-5-1 19 4 3z" fill="#bcd6ee"/>'};
-  $('folds').innerHTML=FOLDS.map(f=>`<button role="radio" id="fold-${f.id}" aria-checked="${f==fold}"><svg viewBox="0 0 44 44" fill="#fff" stroke="#23305e" stroke-width="1.6" stroke-linejoin="round">${art[f.id]}</svg>${f.n}</button>`).join('');
-  for(const f of FOLDS)$('fold-'+f.id).onclick=()=>{fold=f;store.set('fold',f.id);drawFolds();dress();describe();$('fold-'+f.id).focus()};
+  $('folds').innerHTML=FOLDS.map(f=>`<button role="radio" id="fold-${f.id}" aria-checked="${f==fold}"><svg viewBox="0 0 44 44" fill="#fff" stroke="#23305e" stroke-width="1.6" stroke-linejoin="round">${art[f.id]}</svg>${tr(f.n)}</button>`).join('');
+  for(const f of FOLDS)$('fold-'+f.id).onclick=()=>{fold=f;store.set('fold',f.id);drawFolds();dress();describe();frameMenu();$('fold-'+f.id).focus()};
 }
-const show=(...ids)=>{for(const i of['menu','paused','done','send','hud'])$(i).hidden=!ids.includes(i)};
+const show=(...ids)=>{for(const i of['menu','settings','paused','done','send','hud'])$(i).hidden=!ids.includes(i)};
 let sayT=0;function say(t,d=1.6,big=false){const e=$('say');e.textContent=t;e.className='on'+(big?' big':'');sayT=d}
 async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch(e){}}
 function begin(){
   P=fresh(fold);runs=RIVALS.map(newRival);for(const b of[...balls,...rings])root.remove(b.m);balls=[];rings=[];GIFTS.forEach(g=>g.gone=false);lastAttack=-9;drawItem();$('draft').hidden=true;acc=0;trail=[];countT=3.2;state='count';show('hud');drop();
   hoopMeshes.forEach(m=>{m.material.color.set('#ffe14d');m.scale.setScalar(1);m.visible=true});
-  if(ghost)scene.remove(ghost);ghost=null;if(!ghostTag)ghostTag=tag('Your best','#7fd0ff');
+  if(ghost)scene.remove(ghost);ghost=null;if(!ghostTag)ghostTag=tag(tr('Your best'),'#7fd0ff');
   if(duelPlane){scene.remove(duelPlane);duelPlane=null}
   if(duel){duelPlane=plane(FOLDS.find(f=>f.id==duel.f),'#ffd23c');scene.add(duelPlane);duelTag??=tag(duel.n,'#ffd23c')}
   $('bDuel').hidden=!duel;
   if(best&&!duel){ghost=plane(FOLDS.find(f=>f.id==best.f)||fold,'#7fd0ff',true);scene.add(ghost)}
   $('bGhost').hidden=!best||!!duel;camS=null;awake();lastRoom=null;lastN=0;hints=[...HINTS];windStart();
 }
-$('goTilt').onclick=async()=>{audio();$('goTilt').disabled=true;const ok=await askTilt();wake();$('goTilt').disabled=false;
-  if(ok){mode='tilt';begin()}else noTilt('No tilt signal came through, so use your thumb instead.')};
-$('goDrag').onclick=()=>{audio();mode='drag';begin()};
+$('go').onclick=async()=>{audio();
+  if(control=='drag'||tiltGone){mode='drag';extra='';begin();return}
+  $('go').disabled=true;const ok=await askTilt();wake();$('go').disabled=false;
+  if(ok){mode='tilt';extra='';begin()}else noTilt('No tilt signal came through, so use your thumb instead.')};
 $('again').onclick=$('restart').onclick=()=>{audio();begin()};
-$('toMenu').onclick=$('quit').onclick=()=>{state='menu';windStop();show('menu');describe();drawCourses();camS=null};
-function pause(){if(state!='fly'&&state!='count')return;state='pause';show('hud','paused');drop();windStop();trial=0;drawWind();$('invert').textContent=flip?'Climb: tip away from you':'Climb: tip towards you'}
+$('toMenu').onclick=$('quit').onclick=()=>{state='menu';windStop();show('menu');describe();drawCourses();camS=null;framed=null};
+function pause(){if(state!='fly'&&state!='count')return;state='pause';show('hud','paused');drop();windStop();trial=0;drawWind();$('invert').textContent=tr(flip?'Climb: tip away from you':'Climb: tip towards you')}
 function resume(){audio();windStart();show('hud');countT=3.2;lastN=0;state='count'}
-const drawWind=()=>{$('wind').textContent='Wind: '+Wind.NAMES[windKind()]};
-$('wind').onclick=()=>{const k=Object.keys(Wind.NAMES);store.set('wind.'+course.id,k[(k.indexOf(windKind())+1)%k.length]);drawWind();audio();windStart();trial=performance.now()}; // plays a short sample
+const drawWind=()=>{$('wind').textContent=tr('Wind: {0}',tr(Wind.NAMES[windKind()]))};
+$('wind').onclick=()=>{const k=Object.keys(Wind.NAMES);if(store.get('noWind')){store.set('noWind',false);drawWind();audio();windStart();trial=performance.now();return}store.set('wind.'+course.id,k[(k.indexOf(windKind())+1)%k.length]);drawWind();audio();windStart();trial=performance.now()}; // plays a short sample
 $('pause').onclick=pause;$('resume').onclick=resume;
-$('invert').onclick=()=>{flip=!flip;store.set('invert',flip);$('invert').textContent=flip?'Climb: tip away from you':'Climb: tip towards you'};
+$('invert').onclick=()=>{flip=!flip;store.set('invert',flip);$('invert').textContent=tr(flip?'Climb: tip away from you':'Climb: tip towards you')};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();else wake()});
 screen.orientation?.addEventListener?.('change',()=>{if(mode=='tilt')pause()});
 let HINTS=[[2,()=>mode=='tilt'?'Lean the phone to steer':touch?'Drag to steer':'Steer with arrow keys or drag'],[38,()=>mode=='tilt'?(flip?'Tip it away to climb':'Tip it towards you to climb'):'Up climbs, down dives'],[88,()=>'Hoops in a row speed you up'],[128,()=>'Diving gains speed'],[165,()=>'Fly close behind a rival to catch their slipstream']],hints=[],lastRoom=null,lastN=0;
@@ -446,23 +461,23 @@ let HINTS=[[2,()=>mode=='tilt'?'Lean the phone to steer':touch?'Drag to steer':'
 function finish(){
   state='done';endT=0;windStop();for(const b of[...balls,...rings])root.remove(b.m);balls=[];rings=[];const t=P.t,old=best?.t;trail.push([P.s,P.x,P.y,0]);
   const record=!best||t<best.t; if(record){best={t,f:fold.id,r:trail.map(a=>a.map(v=>+v.toFixed(2)))};store.set(course.save,best)}
-  const table=[...runs.map(q=>({n:q.v.n,t:finishTime(q),c:q.v.color})),...(duel?[{n:duel.n,t:duel.t,c:'#ffd23c'}]:[]),{n:'You',t,c:'#ffffff',me:true}].sort((a,b)=>a.t-b.t),place=table.findIndex(e=>e.me)+1;
-  $('verdict').textContent=duel?(t<duel.t?'You beat '+duel.n+'!':duel.n+' stays ahead'):place==1?'You won!':nth(place)+' place';
+  const table=[...runs.map(q=>({n:q.v.n,t:finishTime(q),c:q.v.color})),...(duel?[{n:duel.n,t:duel.t,c:'#ffd23c'}]:[]),{n:tr('You'),t,c:'#ffffff',me:true}].sort((a,b)=>a.t-b.t),place=table.findIndex(e=>e.me)+1;
+  $('verdict').textContent=duel?tr(t<duel.t?'You beat {0}!':'{0} stays ahead',duel.n):place==1?tr('You won!'):tr('{0} place',nth(place));
   $('rows').innerHTML=table.map((e,i)=>`<span class="${e.me?'me':''}"><i style="background:${e.c}"></i>${i+1}. ${esc(e.n)}</span><b class="${e.me?'me':''}">${fmt(e.t)}</b>`).join('');
-  $('dare').textContent=duel?'Send your time back':'Challenge a friend';
-  $('total').textContent=(duel?Math.abs(t-duel.t).toFixed(1)+' s '+(t<duel.t?'faster':'slower')+' than '+duel.n+'. ':'')+(record?(old?'New best, '+(old-t).toFixed(1)+' s faster. ':'First time recorded. '):(t-old).toFixed(1)+' s off your best. ')+P.got+' of '+HOOPS.length+' hoops, '+P.hits+(P.hits==1?' bump.':' bumps.');
-  const nx=COURSES[(COURSES.indexOf(course)+1)%COURSES.length];$('next').textContent='Fly '+nx.n[0].toLowerCase()+nx.n.slice(1);$('next').onclick=()=>{audio();store.set('course',nx.id);load(nx);begin()};
+  $('dare').textContent=tr(duel?'Send your time back':'Challenge a friend');
+  $('total').textContent=[duel?tr(t<duel.t?'{0} s faster than {1}.':'{0} s slower than {1}.',Math.abs(t-duel.t).toFixed(1),duel.n):'',record?(old?tr('New best, {0} s faster.',(old-t).toFixed(1)):tr('First time recorded.')):tr('{0} s off your best.',(t-old).toFixed(1)),tr(P.hits==1?'{0} of {1} hoops, {2} bump.':'{0} of {1} hoops, {2} bumps.',P.got,HOOPS.length,P.hits)].join(' ').trim();
+  const nx=COURSES[(COURSES.indexOf(course)+1)%COURSES.length];$('next').textContent=tr('Next: {0}',tr(nx.n));$('next').onclick=()=>{audio();store.set('course',nx.id);load(nx);begin()};
   show('done');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.3),i*110));try{lock?.release()}catch(e){}
 }
 
 /* ---------- Drawing each frame ---------- */
-let shake=0;const look=new THREE.Vector3(),fogA=new THREE.Color(),D=new THREE.Object3D();
+let shake=0,ready=false;const look=new THREE.Vector3(),fogA=new THREE.Color(),D=new THREE.Object3D();
 function pose(o,s,x,y,roll,pit,yaw=0){place(o,s,x,y);o.rotation.y-=roll*.35+yaw;o.rotation.x=pit*.5;o.rotation.z=-roll*.95}
-function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
+function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;if(ready)frameMenu();cam.updateProjectionMatrix()}addEventListener('resize',size);size();
 function draw(dt){
   const t=state=='menu'?clock:P.t, menu=state=='menu';
   let s=P.s,x=P.x,y=P.y;
-  if(menu){s=52+Math.sin(clock*.3)*2;x=Math.sin(clock*.8)*.7;y=9.4+Math.sin(clock*1.3)*.35;pose(me,s,x,y,Math.cos(clock*.8)*.4,.15,0)}
+  if(menu){const m=calm?0:1;s=course.view||30;x=Math.sin(clock*.7)*.22*m;y=9.5+Math.sin(clock*1.1)*.18*m;pose(me,s,x,y,.42+Math.sin(clock*.7+1)*.12*m,.25,0)}
   else pose(me,s,x,y,P.roll,P.vy/12+(P.air?.2:0));
   if(P.t-P.hitAt<.5&&!menu)me.rotation.z+=P.stun>0?P.stun*14:Math.sin(P.t*50)*.35;
   me.userData.halo.visible=P.shield&&!menu;
@@ -481,12 +496,12 @@ function draw(dt){
   const tall=cam.aspect<1, back=menu?(tall?7.5:5.5):tall?8.6:7;
   const tx=x*.82,ty=clamp(y+1.9,1.6,H-1);
   if(!camS)camS={x:tx,y:ty};const k=1-Math.exp(-dt*7);camS.x+=(tx-camS.x)*k;camS.y+=(ty-camS.y)*k;
-  if(menu){const a=Math.sin(clock*.25)*.6;world(s+Math.cos(a+.7)*back*.5+2.5,x+Math.sin(a+.7)*back,y+1.6,cam.position);cam.position.y+=.4;world(s,x,y-(tall?1.3:.2),look);cam.up.set(0,1,0)}
+  if(menu){const S=course.view||30;world(S-4.6,-2.4,11.8,cam.position);world(S+6,3.1,6.1,look);cam.up.set(0,1,0)}
   else{world(s-back,clamp(camS.x,-W+1.2,W-1.2),camS.y,cam.position);world(s+11,lerp(camS.x,x,.5),lerp(camS.y,y,.6)-.5,look);
     if(shake>0&&!calm){shake-=dt;cam.position.x+=(Math.random()-.5)*shake;cam.position.y+=(Math.random()-.5)*shake}
     const h=at(s)[2],b=calm?0:P.roll*.16;cam.up.set(Math.cos(h)*b,1,Math.sin(h)*b)}
   cam.lookAt(look);
-  const fov=(tall?72:60)+(menu||calm?0:clamp((P.v-20)*.8,0,26));if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*Math.min(1,dt*4);cam.updateProjectionMatrix()}
+  const fov=menu?66:(tall?72:60)+(calm?0:clamp((P.v-20)*.8,0,26));if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*Math.min(1,dt*4);cam.updateProjectionMatrix()}
   // light and fog for the room
   const rm=roomAt(s),out=!!rm.open;hemi.intensity=lerp(hemi.intensity,2.3*(rm.lux||1),dt*2);snowfall(dt,!!rm.snow&&!calm);fogA.set(rm.fog);scene.fog.color.lerp(fogA,Math.min(1,dt*3));scene.background.copy(scene.fog.color);scene.fog.near=lerp(scene.fog.near,out?90:50,dt*2);scene.fog.far=lerp(scene.fog.far,out?330:190,dt*2);
   for(const m of parts)m.visible=m.userData.s>s-CH*1.6&&m.userData.s<s+(out?330:210);
@@ -495,8 +510,15 @@ function draw(dt){
   for(const m of airs){const a=m.userData.a;m.visible=Math.abs(a[0]-s)<140;if(!m.visible)continue;for(let i=0;i<18;i++){const u=(clock*.35+i/18)%1,q=i*2.4+clock*1.5,r=a[3]*.75*((i*.37)%1*.7+.3);world(a[0]+Math.cos(q)*r,a[1]+Math.sin(q)*r,a[2]+.5+u*(H-a[2]-3),D.position);D.rotation.set(q,q*1.3,0);D.scale.setScalar(Math.sin(u*Math.PI));D.updateMatrix();m.setMatrixAt(i,D.matrix)}m.instanceMatrix.needsUpdate=true}
   const so=menu||calm?0:clamp((P.v-26)/18+P.draft*.4,0,.75);streaks.material.opacity=so;streaks.visible=so>.01;
   if(streaks.visible){const p=streaks.geometry.attributes.position;SX.forEach((q,i)=>{q.z+=P.v*1.6*dt;if(q.z>-3)q.z=-40;const X=Math.cos(q.a)*q.r,Y=Math.sin(q.a)*q.r;p.setXYZ(i*2,X,Y,q.z);p.setXYZ(i*2+1,X,Y,q.z-P.v*.07)});p.needsUpdate=true}
+  if(menu!=framed){framed=menu;frameMenu()}
   R.render(scene,cam);
 }
+// Slide the picture so that the plane sits in the free area beside or above the sheet
+let framed=null;
+function frameMenu(){const w=innerWidth,h=innerHeight,b=$('sheet').getBoundingClientRect();
+  if(!framed){cam.clearViewOffset();return}
+  if(!b.width)return;
+  if(w>h)cam.setViewOffset(w,h,b.width/2,h*.02,w,h);else cam.setViewOffset(w,h,0,Math.max(0,h*.52-b.top*.7),w,h)}
 function hud(){
   $('time').textContent=fmt(P.t);const s=clamp(P.s,0,LEN);
   $('bMe').style.left=s/LEN*100+'%';const at=runs.map(q=>q.t!=null?LEN+1:q.p.s);at.forEach((v,i)=>rivals[i].dot.style.left=clamp(v,0,LEN)/LEN*100+'%');if(best)$('bGhost').style.left=clamp(sample(best,P.t)[0],0,LEN)/LEN*100+'%';
@@ -504,8 +526,8 @@ function hud(){
   const gaps=runs.map((r,i)=>({n:r.v.n,d:at[i]>P.s?P.t-timeAt(r,s):timeAt({r:trail},at[i])-P.t,ahead:at[i]>P.s}));
   if(duel){const o=P.t<duel.t?sample(duel,P.t)[0]:LEN+1;$('bDuel').style.left=clamp(o,0,LEN)/LEN*100+'%';gaps.push({n:duel.n,d:o>P.s?P.t-timeAt(duel,s):timeAt({r:trail},o)-P.t,ahead:o>P.s})}
   const front=gaps.filter(g=>g.ahead).sort((a,b)=>a.d-b.d),back=gaps.filter(g=>!g.ahead).sort((a,b)=>b.d-a.d),g=front[0]||back[0];
-  if(P.s>20){$('pos').innerHTML=nth(front.length+1)+' <small>of '+(gaps.length+1)+'</small>';$('gap').textContent=g.n+' '+Math.abs(g.d).toFixed(1)+' s '+(front.length?'ahead':'behind')}else{$('pos').textContent='';$('gap').textContent=''}
-  $('speed').innerHTML=Math.round(P.v)+' <small>km/h</small>';$('combo').innerHTML=P.combo>1?P.combo+' <small>in a row</small>':'';
+  if(P.s>20){$('pos').innerHTML=tr('{0} of {1}',nth(front.length+1)+' <small>',(gaps.length+1)+'</small>');$('gap').textContent=tr(front.length?'{0} {1} s ahead':'{0} {1} s behind',g.n,Math.abs(g.d).toFixed(1))}else{$('pos').textContent='';$('gap').textContent=''}
+  $('speed').innerHTML=Math.round(P.v)+' <small>km/h</small>';$('combo').innerHTML=P.combo>1?P.combo+' <small>'+tr('in a row')+'</small>':'';
 }
 function tick(){ // one fixed step of the race
   for(const q of runs)flyRival(q);items();
@@ -513,12 +535,12 @@ function tick(){ // one fixed step of the race
   const hp=P.hoop,end=step(P,a,b);
   if(P.hoop>hp){const m=hoopMeshes[hp];m.material.color.set(P.ev=='hoop'?'#ffffff':'#c96a5a')}
   if(P.ev=='hoop')tone(440*2**([0,2,4,7,9,12,14,16][Math.min(7,P.combo-1)]/12),.22);
-  if(P.ev=='tube'){say('Shortcut!',1);tone(300,.5,'triangle',.14,1200)}
-  if(P.ev=='saved'){say('Paper clip saved you',1.2);tone(900,.2,'triangle',.14,500)}
+  if(P.ev=='tube'){say(tr('Shortcut!'),1);tone(300,.5,'triangle',.14,1200)}
+  if(P.ev=='saved'){say(tr('Paper clip saved you'),1.2);tone(900,.2,'triangle',.14,500)}
   if(P.ev=='hit'){tone(140,.2,'square',.12,60);shake=.45;try{navigator.vibrate?.(60)}catch(e){}}
-  const q=tubeHints<3&&TUBES.find(q=>q.s0-P.s>40&&q.s0-P.s<75);if(q&&q!=hinted){hinted=q;store.set('tubesSeen',++tubeHints);say('Green ring ahead: a shortcut',1.6)}
-  const r=roomAt(P.s);if(r!=lastRoom){if(lastRoom)say(r.n,1.5);lastRoom=r}
-  if(hints[0]&&P.s>hints[0][0]&&!best)say(hints.shift()[1](),2);
+  const q=tubeHints<3&&TUBES.find(q=>q.s0-P.s>40&&q.s0-P.s<75);if(q&&q!=hinted){hinted=q;store.set('tubesSeen',++tubeHints);say(tr('Green ring ahead: a shortcut'),1.6)}
+  const r=roomAt(P.s);if(r!=lastRoom){if(lastRoom)say(tr(r.n),1.5);lastRoom=r}
+  if(hints[0]&&P.s>hints[0][0]&&!best)say(tr(hints.shift()[1]()),2);
   if(end)finish();
 }
 let tubeHints=store.get('tubesSeen')||0,hinted=null;
@@ -526,7 +548,7 @@ let prev=0;
 function frame(now){
   requestAnimationFrame(frame);const dt=Math.min(.05,(now-prev)/1000||.016);prev=now;if(state!='pause')clock+=dt;
   if(state=='count'){countT-=dt;const n=Math.ceil(countT-.2);if(n!=lastN&&n>0){lastN=n;say(String(n),.8,true);tone(440,.12)}
-    if(countT<=.2){if(mode=='tilt')level();state='fly';say('Fly!',.7,true);tone(880,.35)}}
+    if(countT<=.2){if(mode=='tilt')level();state='fly';say(tr('Fly!'),.7,true);tone(880,.35)}}
   if(state=='fly'){acc+=dt;while(acc>=DT&&state=='fly'){acc-=DT;tick()}}
   if(state=='done'){acc+=dt;while(acc>=DT){acc-=DT;for(const q of runs)flyRival(q)}endT+=dt;P.s=Math.min(LEN+70,P.s+P.v*dt*Math.max(0,1-endT/5));P.y+=(11-P.y)*dt;P.roll*=.97;P.vy*=.96}
   if(state=='fly'||state=='count')windStep(clamp((P.v-10)/34,0,1),P.roll);
@@ -536,5 +558,5 @@ function frame(now){
   draw(dt);
 }
 function start(){castRivals();if(location.hash.startsWith('#c1.')){challenge=unpackRun(location.hash.slice(1));if(!challenge)extra='That challenge link is incomplete. Ask for it again.'}
-  load(COURSES.find(c=>c.id==(challenge?.id||store.get('course')))||COURSES[0]);drawCourses();drawFolds();drawFeel();dress();describe();requestAnimationFrame(frame)}
-window.foldwing={step,pilot,fresh,FOLDS,COURSES,load,get boxes(){return BOX},get tubes(){return TUBES},get gifts(){return GIFTS},get rooms(){return ROOMS},RIVALS,newRival,flyRival,finishTime,use,whack,setFeel,FEEL,input,W,H,get balls(){return balls},packRun,unpackRun,sample,get best(){return best},get duel(){return duel},get runs(){return runs},get gust(){return gust&&gust.id},get audio(){return AC},get P(){return P},set auto(v){input=()=>pilot(P,v)},draw,begin,tick,go(){state='fly'},tilt,onTilt,level,info:()=>({calls:R.info.render.calls,tris:R.info.render.triangles,state,mode})};
+  load(COURSES.find(c=>c.id==(challenge?.id||store.get('course')))||COURSES[0]);dress();drawAll();ready=true;requestAnimationFrame(frame)}
+window.foldwing={step,pilot,fresh,FOLDS,COURSES,load,get boxes(){return BOX},get tubes(){return TUBES},get gifts(){return GIFTS},get rooms(){return ROOMS},RIVALS,newRival,flyRival,finishTime,use,whack,setFeel,FEEL,input,W,H,get balls(){return balls},packRun,unpackRun,sample,get best(){return best},get duel(){return duel},get control(){return control},setLang,get runs(){return runs},get gust(){return gust&&gust.id},get audio(){return AC},get P(){return P},set auto(v){input=()=>pilot(P,v)},draw,begin,tick,go(){state='fly'},tilt,onTilt,level,info:()=>({calls:R.info.render.calls,tris:R.info.render.triangles,state,mode})};
