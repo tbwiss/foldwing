@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Foldwing</title>
+<meta name="description" content="A paper plane race for your phone. Tilt to steer.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#f2b25c">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Paper plane race"></canvas>
+
+<div id="hud" hidden>
+  <div id="top">
+    <div><div id="time">0:00.0</div><div id="gap"></div></div>
+    <button id="sound" aria-label="Sound on or off"></button>
+    <button id="pause" aria-label="Pause"><svg width="20" height="20" fill="currentColor"><path d="M3 2h5v16H3zM12 2h5v16h-5z"/></svg></button>
+  </div>
+  <div id="bar"><i id="bRival" style="background:#ff7aa2"></i><i id="bGhost" style="background:#7fd0ff"></i><i id="bMe" style="background:#fff"></i></div>
+  <div id="say" role="status"></div>
+  <div id="speed"></div><div id="combo"></div>
+</div>
+<div id="stick" hidden><i></i></div>
+
+<main id="menu" class="screen">
+  <div><h1>Foldwing</h1><p id="sub"></p></div>
+  <div class="card">
+    <div id="courses" role="radiogroup" aria-label="Choose a course"></div>
+    <div id="folds" role="radiogroup" aria-label="Choose a fold"></div>
+    <p id="note"></p>
+    <button class="go" id="goTilt">Fly by tilting</button>
+    <button class="alt" id="goDrag">Fly by dragging</button>
+  </div>
+</main>
+<section id="paused" class="screen" style="justify-content:center;background:#23305e80" hidden>
+  <div class="card">
+    <p style="font-size:34px;line-height:28px">Paused</p>
+    <button class="go" id="resume">Keep flying</button>
+    <button class="alt" id="invert"></button>
+    <button class="alt" id="restart">Start again</button>
+    <button class="alt" id="quit">Back to menu</button>
+  </div>
+</section>
+<section id="done" class="screen" hidden>
+  <h1 id="verdict" style="font-size:clamp(40px,12vw,64px)"></h1>
+  <div class="card">
+    <p id="total"></p>
+    <div id="rows"></div>
+    <button class="go" id="again">Fly again</button>
+    <button class="alt" id="next"></button>
+    <button class="alt" id="toMenu">Back to menu</button>
+  </div>
+</section>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/game.js"></script>
+<script src="js/courses/house.js"></script>
+<script src="js/courses/winter-fair.js"></script>
+<script>start()</script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+:root{color-scheme:light;--paper:#fffdf4;--ink:#23305e;--line:#bcd6ee;--red:#e4483b;--sun:#ffc93c}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+body{background:#f2b25c;color:var(--ink);font:18px/1.35 "Patrick Hand","Comic Sans MS",cursive;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer;border:0;min-height:48px;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--red);outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#hud{position:fixed;inset:0;pointer-events:none;padding:12px;color:#fff;text-shadow:0 2px 0 #23305e,0 0 4px #23305e,0 0 10px #23305eb0}
+#hud button{pointer-events:auto;background:var(--paper);color:var(--ink);width:48px;border-radius:12px;display:grid;place-items:center;padding:0}
+#top{display:flex;align-items:flex-start;gap:10px}
+#time{font-size:38px;line-height:1;font-variant-numeric:tabular-nums}
+#gap{font-size:19px;min-height:26px}
+#top>div:first-child{flex:1}
+#bar{position:relative;height:6px;border-radius:3px;background:#ffffff70;margin:12px 6px 0}
+#bar i{position:absolute;top:50%;width:14px;height:14px;margin:-7px;border-radius:50%;border:2px solid var(--ink)}
+#speed{position:absolute;left:16px;bottom:14px;font-size:28px;line-height:1}
+#combo{position:absolute;right:16px;bottom:14px;font-size:28px;line-height:1}
+#speed small,#combo small{font-size:16px}
+#say{position:absolute;left:16px;right:16px;top:25%;text-align:center;font-size:30px;line-height:1.1;opacity:0;transition:opacity .2s}
+#say.on{opacity:1}
+#say.big{font-size:104px}
+#stick{position:fixed;width:112px;height:112px;margin:-56px;border-radius:50%;border:3px solid #ffffffb0;pointer-events:none}
+#stick i{position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px;border-radius:50%;background:#ffffffd0}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:20px 16px 16px;overflow:auto;touch-action:pan-y}
+@media(max-height:500px) and (orientation:landscape){.screen{flex-direction:row;justify-content:space-around;align-items:flex-start;gap:16px}.screen>*{margin-block:auto!important}.screen>*{flex:0 1 420px}h1{font-size:56px!important}}
+h1{font-size:clamp(52px,17vw,84px);line-height:.9;font-weight:400;margin:8px 0 0;color:#fff;text-shadow:0 4px 0 var(--ink);text-align:center}
+h1+p{margin:10px 0 0;color:#fff;text-shadow:0 2px 0 #23305e,0 0 4px #23305e,0 0 10px #23305e;text-align:center;font-size:20px}
+.card{width:100%;max-width:440px;border-radius:6px;padding:14px 18px 18px 46px;position:relative;
+ background:linear-gradient(90deg,transparent 33px,#f0a39c 33px 35px,transparent 35px),repeating-linear-gradient(var(--paper) 0 27px,var(--line) 27px 28px);
+ box-shadow:0 6px 0 #23305e55}
+.card p{margin:0 0 10px}
+.go{display:block;width:100%;background:var(--red);color:#fff;font-size:24px;border-radius:10px;min-height:58px;box-shadow:0 4px 0 #9c2a20}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 #9c2a20}
+.alt{display:block;width:100%;background:var(--paper);border:2px solid var(--ink);border-radius:10px;margin-top:12px;font-size:20px}
+#folds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+#folds button{background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:6px 2px 4px;line-height:1.1}
+#folds button[aria-checked=true]{border-color:var(--ink);background:var(--sun)}
+#folds svg{display:block;margin:0 auto 2px;width:44px;height:44px}
+#courses{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}
+#courses button{background:linear-gradient(90deg,var(--c) 14px,var(--paper) 14px);border:2px solid var(--line);border-radius:10px;padding:5px 6px 5px 22px;line-height:1.1;text-align:left;font-size:19px}
+#courses button[aria-checked=true]{border-color:var(--ink);background:var(--c)}
+#courses small{display:block;font-size:15px}
+#note{font-size:17px}
+#rows{display:grid;grid-template-columns:1fr auto;margin:0 0 12px;font-size:20px;line-height:28px}
+#rows b{font-weight:400;text-align:right}
+#total{font-size:60px;line-height:56px;margin:0}
+claude-share{position:absolute;top:10px;right:10px}
