@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#f2b25c">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <canvas id="view" aria-label="Paper plane race"></canvas>
@@ -56,11 +56,22 @@
   </div>
 </section>
 
-<script src="vendor/three.min.js"></script>
-<script src="js/wind.js"></script>
-<script src="js/game.js"></script>
-<script src="js/courses/house.js"></script>
-<script src="js/courses/winter-fair.js"></script>
-<script>start()</script>
+<div id="oops" hidden><p>Foldwing could not start.</p><p id="oopsWhy"></p><button class="go" id="oopsRetry">Try again</button></div>
+<script>
+// If start-up fails, say so and offer a fresh load instead of a half-empty page
+addEventListener('error',e=>{
+  if(window.foldwingReady||(!e.message&&e.target.tagName!=='SCRIPT'))return;
+  document.getElementById('oops').hidden=false;
+  document.getElementById('oopsWhy').textContent=e.message||'Could not load '+e.target.src;
+},true);
+document.getElementById('oopsRetry').onclick=()=>location.replace(location.pathname+'?t='+Date.now());
+</script>
+<!-- Raise v in every link on this page with each release, so browsers never mix old and new files -->
+<script src="vendor/three.min.js?v=5"></script>
+<script src="js/wind.js?v=5"></script>
+<script src="js/game.js?v=5"></script>
+<script src="js/courses/house.js?v=5"></script>
+<script src="js/courses/winter-fair.js?v=5"></script>
+<script>start();foldwingReady=true</script>
 </body>
 </html>

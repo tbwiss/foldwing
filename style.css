@@ -52,3 +52,5 @@ h1+p{margin:10px 0 0;color:#fff;text-shadow:0 2px 0 #23305e,0 0 4px #23305e,0 0 
 #rows .me{background:var(--sun)}
 #total{line-height:28px}
 claude-share{position:absolute;top:10px;right:10px}
+#oops{position:fixed;left:16px;right:16px;top:30%;z-index:9;max-width:440px;margin:auto;padding:18px;background:var(--paper);border:2px solid var(--ink);border-radius:12px;user-select:text;-webkit-user-select:text}
+#oops p{margin:0 0 12px;overflow-wrap:anywhere}

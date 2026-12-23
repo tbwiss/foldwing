@@ -39,6 +39,8 @@ Then open http://localhost:8000. Tilt needs HTTPS on a phone, so test tilt on th
 
 Later pushes to `main` update the site by themselves.
 
+Browsers may keep the site's files for about 10 minutes. Before each push that changes a script or `style.css`, raise the number in every `?v=` in `index.html`. Otherwise a phone can mix old and new files, and the game may not start.
+
 ## Files
 
 ```
