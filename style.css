@@ -46,7 +46,7 @@ h1+p{margin:10px 0 0;color:#fff;text-shadow:0 2px 0 #23305e,0 0 4px #23305e,0 0 
 #courses small{display:block;font-size:15px}
 #note{font-size:17px}
 #rows{display:grid;grid-template-columns:1fr auto;margin:0 0 12px;font-size:20px;line-height:28px}
-#bMe{width:18px!important;height:18px!important;margin:-9px!important}
+#bMe,#bDuel{width:18px!important;height:18px!important;margin:-9px!important}
 #rows b{font-weight:400;text-align:right;font-variant-numeric:tabular-nums;padding-right:6px}
 #rows i{display:inline-block;width:14px;height:14px;border-radius:50%;border:2px solid var(--ink);margin:0 8px 0 6px;vertical-align:-1px}
 #rows .me{background:var(--sun)}
@@ -60,3 +60,9 @@ claude-share{position:absolute;top:10px;right:10px}
 #feel{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px;align-items:center;margin-bottom:12px;font-size:17px}
 #feel button{min-height:44px;background:var(--paper);border:2px solid var(--line);border-radius:10px;padding:0 2px}
 #feel button[aria-checked=true]{border-color:var(--ink);background:var(--sun)}
+.two{display:grid;grid-template-columns:2fr 1fr;gap:10px}
+.two .alt{padding:0 4px;line-height:1.05}
+#verdict{overflow-wrap:anywhere}
+#who,#raw{display:block;width:100%;font:inherit;font-size:20px;color:inherit;background:#fff;border:2px solid var(--ink);border-radius:10px;padding:10px 12px;margin:4px 0 14px;user-select:text;-webkit-user-select:text}
+#raw{font-size:16px}
+#sent{min-height:24px;margin:12px 0 0}

@@ -5,10 +5,15 @@
 <title>Foldwing</title>
 <meta name="description" content="A paper plane race for your phone. Tilt to steer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta property="og:title" content="Foldwing">
+<meta property="og:description" content="A paper plane race for your phone. Tilt to steer.">
+<meta property="og:image" content="https://tbwiss.github.io/foldwing/preview.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f2b25c">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <canvas id="view" aria-label="Paper plane race"></canvas>
@@ -19,7 +24,7 @@
     <button id="sound" aria-label="Sound on or off"></button>
     <button id="pause" aria-label="Pause"><svg width="20" height="20" fill="currentColor"><path d="M3 2h5v16H3zM12 2h5v16h-5z"/></svg></button>
   </div>
-  <div id="bar"><i id="bGhost" style="background:#7fd0ff"></i><i id="bMe" style="background:#fff"></i></div>
+  <div id="bar"><i id="bGhost" style="background:#7fd0ff"></i><i id="bDuel" style="background:#ffd23c" hidden></i><i id="bMe" style="background:#fff"></i></div>
   <div id="say" role="status"></div>
   <div id="draft" hidden>Slipstream</div>
   <div id="speed"></div><div id="combo"></div>
@@ -55,8 +60,21 @@
     <div id="rows"></div>
     <p id="total"></p>
     <button class="go" id="again">Fly again</button>
-    <button class="alt" id="next"></button>
-    <button class="alt" id="toMenu">Back to menu</button>
+    <button class="alt" id="dare">Challenge a friend</button>
+    <div class="two"><button class="alt" id="next"></button><button class="alt" id="toMenu">Menu</button></div>
+  </div>
+</section>
+<section id="send" class="screen" style="justify-content:center" hidden>
+  <div class="card">
+    <p style="font-size:34px;line-height:28px">Challenge a friend</p>
+    <p>They race your best flight on this course. Your flight is inside the link.</p>
+    <label for="who">Your name</label>
+    <input id="who" maxlength="14" autocomplete="nickname" placeholder="A friend">
+    <textarea id="raw" rows="3" readonly hidden aria-label="Challenge text"></textarea>
+    <button class="go" id="share">Send challenge</button>
+    <button class="alt" id="copy">Copy link</button>
+    <p id="sent" role="status"></p>
+    <button class="alt" id="unsend">Back</button>
   </div>
 </section>
 
@@ -71,13 +89,13 @@ addEventListener('error',e=>{
 document.getElementById('oopsRetry').onclick=()=>location.replace(location.pathname+'?t='+Date.now());
 </script>
 <!-- Raise v in every link on this page with each release, so browsers never mix old and new files -->
-<script src="vendor/three.min.js?v=7"></script>
-<script src="js/wind.js?v=7"></script>
-<script src="js/game.js?v=7"></script>
-<script src="js/courses/house.js?v=7"></script>
-<script src="js/courses/winter-fair.js?v=7"></script>
-<script src="js/courses/island.js?v=7"></script>
-<script src="js/courses/city.js?v=7"></script>
+<script src="vendor/three.min.js?v=8"></script>
+<script src="js/wind.js?v=8"></script>
+<script src="js/game.js?v=8"></script>
+<script src="js/courses/house.js?v=8"></script>
+<script src="js/courses/winter-fair.js?v=8"></script>
+<script src="js/courses/island.js?v=8"></script>
+<script src="js/courses/city.js?v=8"></script>
 <script>start();foldwingReady=true</script>
 </body>
 </html>

@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, rr=(a,b)=>a+(b-a)*rnd(), pick=a=>a[Math.floor(rnd()*a.length)];
 const store={get(k){try{return JSON.parse(localStorage.getItem('foldwing.'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('foldwing.'+k,JSON.stringify(v))}catch(e){}}};
-const fmt=t=>{const d=Math.round(t*10);return Math.floor(d/600)+':'+String(Math.floor(d/10)%60).padStart(2,'0')+'.'+d%10};
+const fmt=t=>{const d=Math.round(t*10+1e-5);return Math.floor(d/600)+':'+String(Math.floor(d/10)%60).padStart(2,'0')+'.'+d%10};
 
 const COURSES=[];
 
@@ -262,7 +262,7 @@ const knob=()=>stick.firstElementChild.style.transform=`translate(${drag.ix*46}p
 view.addEventListener('pointermove',e=>{if(!drag.on||e.pointerId!=drag.id)return;drag.ix=clamp((e.clientX-drag.x)/feel.d,-1,1);drag.iy=clamp(-(e.clientY-drag.y)/feel.d,-1,1);knob()});
 const drop=()=>{drag.on=false;drag.ix=drag.iy=0;stick.hidden=true};
 for(const n of['pointerup','pointercancel','lostpointercapture'])view.addEventListener(n,drop);
-addEventListener('keydown',e=>{const k=e.key.length==1?e.key.toLowerCase():e.key;keys[k]=true;if(k.startsWith('Arrow'))e.preventDefault();if(k==' '&&state=='fly'){e.preventDefault();if(!e.repeat)use(P)}if(k=='Escape'||k=='p'){if(state=='fly'||state=='count')pause();else if(state=='pause')resume()}});
+addEventListener('keydown',e=>{if(e.target.matches?.('input,textarea'))return;const k=e.key.length==1?e.key.toLowerCase():e.key;keys[k]=true;if(k.startsWith('Arrow'))e.preventDefault();if(k==' '&&state=='fly'){e.preventDefault();if(!e.repeat)use(P)}if(k=='Escape'||k=='p'){if(state=='fly'||state=='count')pause();else if(state=='pause')resume()}});
 addEventListener('keyup',e=>{keys[e.key.length==1?e.key.toLowerCase():e.key]=false});addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 
 /* ---------- Permission for tilt ---------- */
@@ -350,6 +350,43 @@ const readBest=c=>{const b=store.get(c.save);return b&&Array.isArray(b.r)&&b.t>0
 const sample=(run,t)=>{const u=t/(REC*DT),i=Math.min(run.r.length-1,Math.floor(u)),a=run.r[i],b=run.r[i+1]||a,f=clamp(u-i,0,1);return a.map((v,k)=>lerp(v,b[k],f))};
 const timeAt=(run,s)=>{if(!run.r.length)return 0;let a=0,b=run.r.length-1;while(b-a>1){const m=(a+b)>>1;run.r[m][0]<s?a=m:b=m}const p=run.r[a],q=run.r[b];return(a+clamp((s-p[0])/((q[0]-p[0])||1),0,1))*REC*DT};
 
+/* ---------- Challenge link ----------
+   A finished flight packed into the link itself: #c1.course.fold.name.data
+   data: time in race ticks of 1/60 s (2 bytes), then every 0.4 s: distance flown, across, up, roll (1 byte each) */
+const SITE=location.origin+location.pathname; // where challenge links lead
+const GAP=4; // trail points (0.1 s each) per packed point
+const cleanName=n=>[...String(n).replace(/[.\p{C}]/gu,'').trim()].slice(0,14).join('');
+function packRun(run,name){
+  const step=GAP*REC*DT,n=Math.floor(run.t/step+1e-6),b=[];let s=0;const T=Math.round(run.t/DT);b.push(T>>8,T&255);
+  for(let i=1;i<=n;i++){const[S,x,y,roll]=sample(run,i*step),ds=clamp(Math.round((S-s)*9),0,255);s+=ds/9;b.push(ds,clamp(Math.round(x*9)+128,0,255),clamp(Math.round(y*12),0,255),clamp(Math.round(roll*100)+128,0,255))}
+  return'c1.'+course.id+'.'+run.f+'.'+encodeURIComponent(cleanName(name)||'A friend')+'.'+btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+// Links can come from anyone, so everything is checked. Returns null if it isn't a valid flight
+function unpackRun(text){try{
+  if(text.length>6000)return null;const[v,id,f,name,data]=text.split('.'),c=COURSES.find(c=>c.id==id);
+  if(v!='c1'||!c||!FOLDS.some(o=>o.id==f)||!data)return null;
+  const b=[...atob(data.replace(/-/g,'+').replace(/_/g,'/'))].map(o=>o.charCodeAt(0)),t=(b[0]*256+b[1])*DT,step=GAP*REC*DT,n=Math.floor(t/step+1e-6);
+  if(!(t>15&&t<400)||(b.length-2)%4||Math.abs((b.length-2)/4-n)>1)return null;
+  const p=[[0,0,8,0]];let s=0;for(let i=2;i<b.length;i+=4){s+=b[i]/9;p.push([s,(b[i+1]-128)/9,b[i+2]/12,(b[i+3]-128)/100])}
+  if(s>c.len+30||s<c.len-40)return null;
+  const end=p[p.length-1],rest=t-(p.length-1)*step;p.push([Math.max(end[0],c.len+(c.len-end[0])*(step/Math.max(rest,.02)-1)),end[1],end[2],0]);
+  // smooth curve through the packed points, back to one point every 0.1 s
+  const r=[],at=i=>p[clamp(i,0,p.length-1)];for(let k=0;k*REC*DT<t;k++){const u=k/GAP,i=Math.floor(u),w=u-i,A=at(i-1),B=at(i),C=at(i+1),D=at(i+2);
+    r.push(B.map((o,j)=>j?.5*(2*o+(C[j]-A[j])*w+(2*A[j]-5*o+4*C[j]-D[j])*w*w+(3*o-A[j]-3*C[j]+D[j])*w*w*w):lerp(o,C[j],w)))}
+  r.push([c.len,end[1],end[2],0]);
+  return{t,f,r,id,n:cleanName(decodeURIComponent(name))||'A friend'}
+}catch(e){return null}}
+let challenge=null, duel=null; // challenge: from the link. duel: the same, while its course is loaded
+let duelPlane=null, duelTag=null;
+addEventListener('hashchange',()=>{if(location.hash.startsWith('#c1.'))location.reload()});
+const esc=t=>String(t).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
+const shareText=()=>'I flew '+course.n+' in '+fmt(best.t)+'. Can you beat me?';
+function openSend(){$('who').value=store.get('name')||'';$('sent').textContent='';$('share').hidden=!navigator.share;$('copy').className=navigator.share?'alt':'go';show('send')}
+function link(){const n=cleanName($('who').value);store.set('name',n);return SITE+'#'+packRun(best,n)}
+$('dare').onclick=openSend;$('unsend').onclick=()=>show('done');
+$('share').onclick=async()=>{try{await navigator.share({title:'Foldwing',text:shareText(),url:link()});$('sent').textContent='Sent. Good luck to them!'}catch(e){if(e.name!='AbortError')$('sent').textContent='Sharing did not work here. Copy the link instead.'}};
+$('copy').onclick=async()=>{const t=shareText()+' '+link();try{await navigator.clipboard.writeText(t);$('sent').textContent='Copied. Paste it into any message.'}
+  catch(e){const a=$('raw');a.hidden=false;a.value=t;a.focus();a.select();$('sent').textContent='Copy the text above.'}};
+
 /* ---------- Courses ----------
    Each file in js/courses adds itself to COURSES */
 function load(c){
@@ -364,8 +401,8 @@ function load(c){
   // gifts float halfway between two hoops
   GIFTS=[];for(let i=4;i<HOOPS.length-3;i+=5){const a=HOOPS[i],b=HOOPS[i+1],s=(a.s+b.s)/2,m=new THREE.Mesh(giftGeo,giftMat),g={s,x:(a.x+b.x)/2,y:(a.y+b.y)/2,m};place(m,s,g.x,g.y);root.add(m);GIFTS.push(g)}
   if(ghost)scene.remove(ghost);ghost=null;
-  runs=RIVALS.map(newRival);best=readBest(c);
-  const f=ROOMS[0];scene.fog.color.set(f.fog);document.body.style.background=f.fog;$('sub').textContent=c.sub;camS=null;
+  runs=RIVALS.map(newRival);best=readBest(c);duel=challenge&&challenge.id==c.id?challenge:null;
+  const f=ROOMS[0];scene.fog.color.set(f.fog);document.body.style.background=f.fog;$('sub').textContent=duel?duel.n+' challenges you: beat '+fmt(duel.t)+' on '+c.n:c.sub;camS=null;
 }
 function drawCourses(){$('courses').innerHTML=COURSES.map(c=>{const b=readBest(c);return`<button role="radio" id="course-${c.id}" aria-checked="${c==course}" style="--c:${c.chip}">${c.n}<small>${b?'Best '+fmt(b.t):'Not flown yet'}</small></button>`}).join('');
   for(const c of COURSES)$('course-'+c.id).onclick=()=>{if(c==course)return;store.set('course',c.id);load(c);drawCourses();$('course-'+c.id).focus()}}
@@ -378,15 +415,18 @@ function drawFolds(){
   $('folds').innerHTML=FOLDS.map(f=>`<button role="radio" id="fold-${f.id}" aria-checked="${f==fold}"><svg viewBox="0 0 44 44" fill="#fff" stroke="#23305e" stroke-width="1.6" stroke-linejoin="round">${art[f.id]}</svg>${f.n}</button>`).join('');
   for(const f of FOLDS)$('fold-'+f.id).onclick=()=>{fold=f;store.set('fold',f.id);drawFolds();dress();describe();$('fold-'+f.id).focus()};
 }
-const show=(...ids)=>{for(const i of['menu','paused','done','hud'])$(i).hidden=!ids.includes(i)};
+const show=(...ids)=>{for(const i of['menu','paused','done','send','hud'])$(i).hidden=!ids.includes(i)};
 let sayT=0;function say(t,d=1.6,big=false){const e=$('say');e.textContent=t;e.className='on'+(big?' big':'');sayT=d}
 async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch(e){}}
 function begin(){
   P=fresh(fold);runs=RIVALS.map(newRival);for(const b of[...balls,...rings])root.remove(b.m);balls=[];rings=[];GIFTS.forEach(g=>g.gone=false);lastAttack=-9;drawItem();$('draft').hidden=true;acc=0;trail=[];countT=3.2;state='count';show('hud');drop();
   hoopMeshes.forEach(m=>{m.material.color.set('#ffe14d');m.scale.setScalar(1);m.visible=true});
   if(ghost)scene.remove(ghost);ghost=null;if(!ghostTag)ghostTag=tag('Your best','#7fd0ff');
-  if(best){ghost=plane(FOLDS.find(f=>f.id==best.f)||fold,'#7fd0ff',true);scene.add(ghost)}
-  $('bGhost').hidden=!best;camS=null;awake();lastRoom=null;lastN=0;hints=[...HINTS];windStart();
+  if(duelPlane){scene.remove(duelPlane);duelPlane=null}
+  if(duel){duelPlane=plane(FOLDS.find(f=>f.id==duel.f),'#ffd23c');scene.add(duelPlane);duelTag??=tag(duel.n,'#ffd23c')}
+  $('bDuel').hidden=!duel;
+  if(best&&!duel){ghost=plane(FOLDS.find(f=>f.id==best.f)||fold,'#7fd0ff',true);scene.add(ghost)}
+  $('bGhost').hidden=!best||!!duel;camS=null;awake();lastRoom=null;lastN=0;hints=[...HINTS];windStart();
 }
 $('goTilt').onclick=async()=>{audio();$('goTilt').disabled=true;const ok=await askTilt();wake();$('goTilt').disabled=false;
   if(ok){mode='tilt';begin()}else noTilt('No tilt signal came through, so use your thumb instead.')};
@@ -406,10 +446,11 @@ let HINTS=[[2,()=>mode=='tilt'?'Lean the phone to steer':touch?'Drag to steer':'
 function finish(){
   state='done';endT=0;windStop();for(const b of[...balls,...rings])root.remove(b.m);balls=[];rings=[];const t=P.t,old=best?.t;trail.push([P.s,P.x,P.y,0]);
   const record=!best||t<best.t; if(record){best={t,f:fold.id,r:trail.map(a=>a.map(v=>+v.toFixed(2)))};store.set(course.save,best)}
-  const table=[...runs.map(q=>({n:q.v.n,t:finishTime(q),c:q.v.color})),{n:'You',t,c:'#ffffff',me:true}].sort((a,b)=>a.t-b.t),place=table.findIndex(e=>e.me)+1;
-  $('verdict').textContent=place==1?'You won!':nth(place)+' place';
-  $('rows').innerHTML=table.map((e,i)=>`<span class="${e.me?'me':''}"><i style="background:${e.c}"></i>${i+1}. ${e.n}</span><b class="${e.me?'me':''}">${fmt(e.t)}</b>`).join('');
-  $('total').textContent=(record?(old?'New best, '+(old-t).toFixed(1)+' s faster. ':'First time recorded. '):(t-old).toFixed(1)+' s off your best. ')+P.got+' of '+HOOPS.length+' hoops, '+P.hits+(P.hits==1?' bump.':' bumps.');
+  const table=[...runs.map(q=>({n:q.v.n,t:finishTime(q),c:q.v.color})),...(duel?[{n:duel.n,t:duel.t,c:'#ffd23c'}]:[]),{n:'You',t,c:'#ffffff',me:true}].sort((a,b)=>a.t-b.t),place=table.findIndex(e=>e.me)+1;
+  $('verdict').textContent=duel?(t<duel.t?'You beat '+duel.n+'!':duel.n+' stays ahead'):place==1?'You won!':nth(place)+' place';
+  $('rows').innerHTML=table.map((e,i)=>`<span class="${e.me?'me':''}"><i style="background:${e.c}"></i>${i+1}. ${esc(e.n)}</span><b class="${e.me?'me':''}">${fmt(e.t)}</b>`).join('');
+  $('dare').textContent=duel?'Send your time back':'Challenge a friend';
+  $('total').textContent=(duel?Math.abs(t-duel.t).toFixed(1)+' s '+(t<duel.t?'faster':'slower')+' than '+duel.n+'. ':'')+(record?(old?'New best, '+(old-t).toFixed(1)+' s faster. ':'First time recorded. '):(t-old).toFixed(1)+' s off your best. ')+P.got+' of '+HOOPS.length+' hoops, '+P.hits+(P.hits==1?' bump.':' bumps.');
   const nx=COURSES[(COURSES.indexOf(course)+1)%COURSES.length];$('next').textContent='Fly '+nx.n[0].toLowerCase()+nx.n.slice(1);$('next').onclick=()=>{audio();store.set('course',nx.id);load(nx);begin()};
   show('done');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.3),i*110));try{lock?.release()}catch(e){}
 }
@@ -435,6 +476,7 @@ function draw(dt){
   for(const g of GIFTS){g.m.visible=!g.gone&&!menu&&g.s>s-3&&g.s<s+130;if(g.m.visible){g.m.rotation.y=clock*1.6;g.m.rotation.x=.4;g.m.position.y=g.y+Math.sin(clock*2.4+g.s)*.25}}
   if(ghostTag)ghostTag.visible=false;
   if(ghost){ghost.visible=false;if(!menu&&state!='done'){const q=sample(best,P.t),d=q[0]-s;pose(ghost,q[0],q[1],q[2],q[3],0);ghost.visible=d>-3;ghostTag.visible=d>1&&d<75;world(q[0],q[1],q[2]+1.5,ghostTag.position)}}
+  if(duelPlane){const q=sample(duel,P.t+(state=='done'?endT:0)),d=q[0]-s,on=!!duel&&!menu&&d>-3&&d<200&&q[0]<LEN;duelPlane.visible=on;duelTag.visible=on&&d<110;if(on){pose(duelPlane,q[0],q[1],q[2],q[3],0);world(q[0],q[1],q[2]+1.6,duelTag.position);const k=clamp(.5+Math.max(0,d+7)*.035,.6,3);duelTag.scale.set(4*k,k,1)}}
   // camera
   const tall=cam.aspect<1, back=menu?(tall?7.5:5.5):tall?8.6:7;
   const tx=x*.82,ty=clamp(y+1.9,1.6,H-1);
@@ -459,8 +501,10 @@ function hud(){
   $('time').textContent=fmt(P.t);const s=clamp(P.s,0,LEN);
   $('bMe').style.left=s/LEN*100+'%';const at=runs.map(q=>q.t!=null?LEN+1:q.p.s);at.forEach((v,i)=>rivals[i].dot.style.left=clamp(v,0,LEN)/LEN*100+'%');if(best)$('bGhost').style.left=clamp(sample(best,P.t)[0],0,LEN)/LEN*100+'%';
   // place, and the time to the plane in front (or behind, when leading)
-  const gaps=runs.map((r,i)=>({n:r.v.n,d:at[i]>P.s?P.t-timeAt(r,s):timeAt({r:trail},at[i])-P.t,ahead:at[i]>P.s})),front=gaps.filter(g=>g.ahead).sort((a,b)=>a.d-b.d),back=gaps.filter(g=>!g.ahead).sort((a,b)=>b.d-a.d),g=front[0]||back[0];
-  if(P.s>20){$('pos').innerHTML=nth(front.length+1)+' <small>of '+(runs.length+1)+'</small>';$('gap').textContent=g.n+' '+Math.abs(g.d).toFixed(1)+' s '+(front.length?'ahead':'behind')}else{$('pos').textContent='';$('gap').textContent=''}
+  const gaps=runs.map((r,i)=>({n:r.v.n,d:at[i]>P.s?P.t-timeAt(r,s):timeAt({r:trail},at[i])-P.t,ahead:at[i]>P.s}));
+  if(duel){const o=P.t<duel.t?sample(duel,P.t)[0]:LEN+1;$('bDuel').style.left=clamp(o,0,LEN)/LEN*100+'%';gaps.push({n:duel.n,d:o>P.s?P.t-timeAt(duel,s):timeAt({r:trail},o)-P.t,ahead:o>P.s})}
+  const front=gaps.filter(g=>g.ahead).sort((a,b)=>a.d-b.d),back=gaps.filter(g=>!g.ahead).sort((a,b)=>b.d-a.d),g=front[0]||back[0];
+  if(P.s>20){$('pos').innerHTML=nth(front.length+1)+' <small>of '+(gaps.length+1)+'</small>';$('gap').textContent=g.n+' '+Math.abs(g.d).toFixed(1)+' s '+(front.length?'ahead':'behind')}else{$('pos').textContent='';$('gap').textContent=''}
   $('speed').innerHTML=Math.round(P.v)+' <small>km/h</small>';$('combo').innerHTML=P.combo>1?P.combo+' <small>in a row</small>':'';
 }
 function tick(){ // one fixed step of the race
@@ -491,5 +535,6 @@ function frame(now){
   if(state!='menu'&&state!='done')hud();
   draw(dt);
 }
-function start(){castRivals();load(COURSES.find(c=>c.id==store.get('course'))||COURSES[0]);drawCourses();drawFolds();drawFeel();dress();describe();requestAnimationFrame(frame)}
-window.foldwing={step,pilot,fresh,FOLDS,COURSES,load,get boxes(){return BOX},get tubes(){return TUBES},get gifts(){return GIFTS},get rooms(){return ROOMS},RIVALS,newRival,flyRival,finishTime,use,whack,setFeel,FEEL,input,W,H,get balls(){return balls},get runs(){return runs},get gust(){return gust&&gust.id},get audio(){return AC},get P(){return P},set auto(v){input=()=>pilot(P,v)},draw,begin,tick,go(){state='fly'},tilt,onTilt,level,info:()=>({calls:R.info.render.calls,tris:R.info.render.triangles,state,mode})};
+function start(){castRivals();if(location.hash.startsWith('#c1.')){challenge=unpackRun(location.hash.slice(1));if(!challenge)extra='That challenge link is incomplete. Ask for it again.'}
+  load(COURSES.find(c=>c.id==(challenge?.id||store.get('course')))||COURSES[0]);drawCourses();drawFolds();drawFeel();dress();describe();requestAnimationFrame(frame)}
+window.foldwing={step,pilot,fresh,FOLDS,COURSES,load,get boxes(){return BOX},get tubes(){return TUBES},get gifts(){return GIFTS},get rooms(){return ROOMS},RIVALS,newRival,flyRival,finishTime,use,whack,setFeel,FEEL,input,W,H,get balls(){return balls},packRun,unpackRun,sample,get best(){return best},get duel(){return duel},get runs(){return runs},get gust(){return gust&&gust.id},get audio(){return AC},get P(){return P},set auto(v){input=()=>pilot(P,v)},draw,begin,tick,go(){state='fly'},tilt,onTilt,level,info:()=>({calls:R.info.render.calls,tris:R.info.render.triangles,state,mode})};
