@@ -13,7 +13,7 @@
 <meta name="theme-color" content="#f2b25c">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <canvas id="view" aria-label="Paper plane race" data-ta="Paper plane race"></canvas>
@@ -40,6 +40,7 @@
   </header>
   <div id="folds" role="radiogroup" aria-label="Choose a plane" data-ta="Choose a plane"></div>
   <div id="sheet">
+    <div id="themes" role="radiogroup" aria-label="Choose a theme" data-ta="Choose a theme"></div>
     <div id="courses" role="radiogroup" aria-label="Choose a course" data-ta="Choose a course"></div>
     <p id="note"></p>
     <button class="go" id="go" data-t="Fly!">Fly!</button>
@@ -96,14 +97,18 @@ addEventListener('error',e=>{
 document.getElementById('oopsRetry').onclick=()=>location.replace(location.pathname+'?t='+Date.now());
 </script>
 <!-- Raise v in every link on this page with each release, so browsers never mix old and new files -->
-<script src="vendor/three.min.js?v=10"></script>
-<script src="js/lang.js?v=10"></script>
-<script src="js/wind.js?v=10"></script>
-<script src="js/game.js?v=10"></script>
-<script src="js/courses/house.js?v=10"></script>
-<script src="js/courses/winter-fair.js?v=10"></script>
-<script src="js/courses/island.js?v=10"></script>
-<script src="js/courses/city.js?v=10"></script>
+<script src="vendor/three.min.js?v=12"></script>
+<script src="js/lang.js?v=12"></script>
+<script src="js/wind.js?v=12"></script>
+<script src="js/game.js?v=12"></script>
+<script src="js/courses/house.js?v=12"></script>
+<script src="js/courses/winter-fair.js?v=12"></script>
+<script src="js/courses/island.js?v=12"></script>
+<script src="js/courses/city.js?v=12"></script>
+<script src="js/courses/dino.js?v=12"></script>
+<script src="js/courses/egypt.js?v=12"></script>
+<script src="js/courses/castle.js?v=12"></script>
+<script src="js/courses/space.js?v=12"></script>
 <script>start();foldwingReady=true</script>
 </body>
 </html>

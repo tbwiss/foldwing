@@ -1,6 +1,6 @@
 // Winter fair: from the pine forest to the bell square
 // Placement is (s along the course, x across, y up). Helpers such as box, put and solid are in ../game.js
-COURSES.push({id:'snow',n:'Winter fair',wind:'howl',save:'best2',len:1600,chip:'#9fd4f2',view:18,build:buildSnow,
+COURSES.push({theme:'play',id:'snow',n:'Winter fair',wind:'howl',save:'best2',len:1600,chip:'#9fd4f2',view:18,build:buildSnow,
   tubes:[[966,1070,1.5,9.8],[1332,1436,.5,7.6]],
   bends:[[70,160,55],[190,290,-65],[330,410,60],[430,530,-70],[590,680,50],[720,810,-45],[835,940,60],[985,1060,-50],[1110,1180,45],[1215,1270,-55],[1310,1400,65],[1450,1520,-50],[1535,1590,25]],
   rooms:[

@@ -5,6 +5,8 @@ let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647, rr=(a,b)=>a
 const store={get(k){try{return JSON.parse(localStorage.getItem('foldwing.'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('foldwing.'+k,JSON.stringify(v))}catch(e){}}};
 const fmt=t=>{const d=Math.round(t*10+1e-5);return Math.floor(d/600)+':'+String(Math.floor(d/10)%60).padStart(2,'0')+'.'+d%10};
 
+// Courses come in themes. The front page has one tab per theme; each course names its theme
+const THEMES=[{id:'play',n:'First flights'},{id:'time',n:'Time travel'}];
 const COURSES=[];
 
 /* ---------- Course: a curved line, everything is placed by (s along, x across, y up) ---------- */
@@ -144,6 +146,23 @@ function drawTube(q,c){for(let s=q.s0+3;s<q.s1-1;s+=3.2)put(tor(TR+.25,.13),c,s,
   for(let i=0;i<4;i++){const a=.785+i*1.571,x=q.x+Math.cos(a)*(TR+.25),y=q.y+Math.sin(a)*(TR+.25);box(q.s0,q.s1,x-.1,x+.1,y-.1,y+.1,c)}
   glowing(()=>{put(tor(TR+.35,.34),'#6dffb4',q.s0,q.x,q.y);put(tor(TR+.35,.22),'#6dffb4',q.s1,q.x,q.y);
     for(let s=q.s0+5;s<q.s1-3;s+=8)for(const d of[-1,1])put(cube(.14,1.5,.14),'#6dffb4',s,q.x+d*.5,q.y-TR+.2,[-Math.PI/2,d*.75,0])})}
+
+// A bent, tapering tube through points [s, x, y]: necks, tails, branches, ropes
+const limb=(pts,r0,r1,c)=>{const n=pts.length-1,up=new THREE.Vector3(0,1,0);for(let i=0;i<n;i++){const[a,x,y]=pts[i],[b,u,v]=pts[i+1],d=new THREE.Vector3(u-x,v-y,a-b),L=d.length(),e=new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up,d.normalize())),ra=lerp(r0,r1,i/n),rb=lerp(r0,r1,(i+1)/n);put(cyl(ra,L,rb,8),c,(a+b)/2,(x+u)/2,(y+v)/2,[e.x,e.y,e.z]);if(rb>.3)put(ball(rb,8),c,b,u,v)}};
+// The straight line between the hoops at s, as [x, y]. Keep obstacles about 4 away from it
+const lineAt=s=>{let i=0;while(i<HOOPS.length-2&&HOOPS[i+1].s<s)i++;const a=HOOPS[i],b=HOOPS[i+1],k=clamp((s-a.s)/(b.s-a.s),0,1);return[lerp(a.x,b.x,k),lerp(a.y,b.y,k)]};
+// Join the parts of a moving object, so that it draws in one or two steps
+function fuse(g){const o=[{p:[],c:[],m:flat},{p:[],c:[],m:lit}];for(const m of[...g.children]){m.updateMatrix();const q=(m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()).applyMatrix4(m.matrix),a=q.attributes.position,b=o[m.material.isMeshBasicMaterial?1:0],k=m.material.color;for(let i=0;i<a.count;i++){b.p.push(a.getX(i),a.getY(i),a.getZ(i));b.c.push(k.r,k.g,k.b)}g.remove(m);m.geometry.dispose();m.material.dispose()}
+  for(const b of o)if(b.p.length){const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));q.setAttribute('color',new THREE.Float32BufferAttribute(b.c,3));q.computeVertexNormals();g.add(new THREE.Mesh(q,b.m))}return g}
+// A solid thing that moves. path(t) gives [x, y] or [x, y, how far along the course]; half sizes hs, hx, hy. each(t,g) animates it
+const roam=(make,s,hs,hx,hy,path,each)=>{const g=new THREE.Group();make(g);fuse(g);const q=path(0);mover(g,s,q[0],q[1],t=>{const p=path(t),z=clamp(s+(p[2]||0),-39,END-1);world(z,p[0],p[1],g.position);if(p.length>2){g.rotation.y=-at(z)[2];g.visible=p[2]>-900}each?.(t,g)});if(hs)solid(s-hs,s+hs,-hx,hx,-hy,hy,path);return g};
+// Arms turning around a middle point, like sails or spokes. rs: distances from the middle that are solid, w: half their width
+const rotor=(make,s,x,y,n,rs,w,speed,ph=0)=>{const a=t=>t*speed+ph;roam(make,s,0,0,0,()=>[x,y],(t,g)=>{g.rotation.z=a(t)});for(let i=0;i<n;i++)for(const r of rs)solid(s-.8,s+.8,-w,w,-w,w,t=>{const b=a(t)+i*6.2832/n;return[x+Math.cos(b)*r,y+Math.sin(b)*r]})};
+// Two panels, 14 wide and 20 high, that open and close around cx. The gap to each side goes from lo to hi
+const slideGate=(make,s,cx,lo,hi,speed,ph=0)=>{for(const d of[-1,1])roam(g=>make(g,d),s,1.2,7,10,t=>[cx+d*(7+lo+(hi-lo)*(.5+.5*Math.sin(t*speed+ph))),10])};
+// A wall across the course with an opening anywhere: cx its middle, o half its width, from y0 to y1
+const holeWall=(s0,s1,cx,o,y0,y1,c,trim,far=W+1,low=0,top=H)=>{const b=(x0,x1,a,e)=>{if(x1>x0&&e>a){box(s0,s1,x0,x1,a,e,c);solid(s0,s1,Math.max(x0,-W),Math.min(x1,W),a,e)}};b(-far,cx-o,low,top);b(cx+o,far,low,top);b(cx-o,cx+o,y1,top);b(cx-o,cx+o,low,y0);
+  if(trim){o-=.06;y1-=.06;if(y0>low)y0+=.06;const T=(x0,x1,a,e)=>box(s0-.4,s1+.4,x0,x1,a,e,trim);T(cx-o-.8,cx-o,Math.max(low,y0-.8),y1+.8);T(cx+o,cx+o+.8,Math.max(low,y0-.8),y1+.8);T(cx-o,cx+o,y1,y1+.8);if(y0>low)T(cx-o,cx+o,y0-.8,y0)}};
 
 const finishArch=y0=>{
   for(const x of[-10,9.4])box(LEN,LEN+.6,x,x+.6,y0,17,'#fff4dc');
@@ -297,7 +316,7 @@ async function askTilt(){
 let camS=null, state='menu', fold=FOLDS.find(f=>f.id==store.get('fold'))||FOLDS[0], P=fresh(fold), acc=0, clock=0, countT=0, trail=[], endT=0, lock=null;
 const REC=6;
 // Rivals fly live, by the same rules as the player. r is their trail, t their finishing time
-const newRival=v=>{const p=fresh({...FOLDS.find(f=>f.id==v.fold),cruise:v.cruise});p.s=v.s;p.x=v.x;p.dare=v.dare;return{v,p,r:[],t:null,wait:0}};
+const newRival=v=>{const p=fresh({...FOLDS.find(f=>f.id==v.fold),cruise:v.cruise*(course.pace||1)});p.s=v.s;p.x=v.x;p.dare=v.dare;return{v,p,r:[],t:null,wait:0}};
 function flyRival(q){const p=q.p;if(q.t!=null)return;const n=Math.round(p.t/DT);if(n%REC==0)q.r.push([p.s,p.x,p.y,p.roll]);const[a,b]=pilot(p,q.v.skill,q.v.off,q.v.wob);if(step(p,a,b)){q.t=p.t;q.r.push([p.s,p.x,p.y,0])}}
 // When would this rival finish from here, if nobody interferes?
 function finishTime(q){if(q.t!=null)return q.t;const c={v:q.v,p:{...q.p},r:[],t:null};for(let i=0;i<60*120&&c.t==null;i++)flyRival(c);return c.t??c.p.t}
@@ -414,8 +433,13 @@ function load(c){
   runs=RIVALS.map(newRival);best=readBest(c);duel=challenge&&challenge.id==c.id?challenge:null;
   const f=ROOMS[0];scene.fog.color.set(f.fog);document.body.style.background=f.fog;describe();camS=null;
 }
-function drawCourses(){$('courses').innerHTML=COURSES.map(c=>{const b=readBest(c);return`<button role="radio" id="course-${c.id}" aria-checked="${c==course}" style="background:${c.chip}"><img src="img/${c.id}.jpg" alt=""><span><b>${tr(c.n)}</b>${b?fmt(b.t):tr('New')}</span></button>`}).join('');
-  for(const c of COURSES)$('course-'+c.id).onclick=()=>{if(c==course)return;store.set('course',c.id);load(c);drawCourses();frameMenu();$('course-'+c.id).focus()}}
+function pickCourse(c,button){if(c!=course){store.set('last.'+course.theme,course.id);store.set('course',c.id);store.set('last.'+c.theme,c.id);load(c)}drawCourses();frameMenu();$(button).focus()}
+function drawCourses(){const mine=COURSES.filter(c=>c.theme==course.theme);
+  $('themes').innerHTML=THEMES.map(v=>`<button role="radio" id="theme-${v.id}" aria-checked="${v.id==course.theme}">${tr(v.n)}</button>`).join('');
+  // a theme opens on the course last chosen in it
+  for(const v of THEMES)$('theme-'+v.id).onclick=()=>{const c=COURSES.filter(c=>c.theme==v.id);pickCourse(v.id==course.theme?course:c.find(c=>c.id==store.get('last.'+v.id))||c[0],'theme-'+v.id)};
+  $('courses').innerHTML=mine.map(c=>{const b=readBest(c);return`<button role="radio" id="course-${c.id}" aria-checked="${c==course}" style="background:${c.chip}"><img src="img/${c.id}.jpg" alt=""><span><b>${tr(c.n)}</b>${b?fmt(b.t):tr('New')}</span></button>`}).join('');
+  for(const c of mine)$('course-'+c.id).onclick=()=>pickCourse(c,'course-'+c.id)}
 
 const nth=n=>lang=='de'?n+'.':n+(['th','st','nd','rd'][n]||'th');
 function dress(){if(me)scene.remove(me);me=plane(fold,'#ffffff');Object.assign(me.userData,outfit(me));me.userData.wake.visible=false;scene.add(me)}
@@ -466,7 +490,7 @@ function finish(){
   $('rows').innerHTML=table.map((e,i)=>`<span class="${e.me?'me':''}"><i style="background:${e.c}"></i>${i+1}. ${esc(e.n)}</span><b class="${e.me?'me':''}">${fmt(e.t)}</b>`).join('');
   $('dare').textContent=tr(duel?'Send your time back':'Challenge a friend');
   $('total').textContent=[duel?tr(t<duel.t?'{0} s faster than {1}.':'{0} s slower than {1}.',Math.abs(t-duel.t).toFixed(1),duel.n):'',record?(old?tr('New best, {0} s faster.',(old-t).toFixed(1)):tr('First time recorded.')):tr('{0} s off your best.',(t-old).toFixed(1)),tr(P.hits==1?'{0} of {1} hoops, {2} bump.':'{0} of {1} hoops, {2} bumps.',P.got,HOOPS.length,P.hits)].join(' ').trim();
-  const nx=COURSES[(COURSES.indexOf(course)+1)%COURSES.length];$('next').textContent=tr('Next: {0}',tr(nx.n));$('next').onclick=()=>{audio();store.set('course',nx.id);load(nx);begin()};
+  const nx=COURSES[(COURSES.indexOf(course)+1)%COURSES.length];$('next').textContent=tr('Next: {0}',tr(nx.n));$('next').onclick=()=>{audio();store.set('course',nx.id);store.set('last.'+nx.theme,nx.id);load(nx);begin()};
   show('done');[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.3),i*110));try{lock?.release()}catch(e){}
 }
 
@@ -503,8 +527,8 @@ function draw(dt){
   cam.lookAt(look);
   const fov=menu?66:(tall?72:60)+(calm?0:clamp((P.v-20)*.8,0,26));if(Math.abs(cam.fov-fov)>.05){cam.fov+=(fov-cam.fov)*Math.min(1,dt*4);cam.updateProjectionMatrix()}
   // light and fog for the room
-  const rm=roomAt(s),out=!!rm.open;hemi.intensity=lerp(hemi.intensity,2.3*(rm.lux||1),dt*2);snowfall(dt,!!rm.snow&&!calm);fogA.set(rm.fog);scene.fog.color.lerp(fogA,Math.min(1,dt*3));scene.background.copy(scene.fog.color);scene.fog.near=lerp(scene.fog.near,out?90:50,dt*2);scene.fog.far=lerp(scene.fog.far,out?330:190,dt*2);
-  for(const m of parts)m.visible=m.userData.s>s-CH*1.6&&m.userData.s<s+(out?330:210);
+  const rm=roomAt(s),out=!!rm.open,far=rm.far||(out?330:190);hemi.intensity=lerp(hemi.intensity,2.3*(rm.lux||1),dt*2);snowfall(dt,!!rm.snow&&!calm);fogA.set(rm.fog);scene.fog.color.lerp(fogA,Math.min(1,dt*3));scene.background.copy(scene.fog.color);scene.fog.near=lerp(scene.fog.near,out?90:50,dt*2);scene.fog.far=lerp(scene.fog.far,far,dt*2);
+  for(const m of parts)m.visible=m.userData.s>s-CH*1.6&&m.userData.s<s+far+20;
   for(const m of movers){m.o.visible=Math.abs(m.s-s)<190;if(m.o.visible)m.fn(t)}
   hoopMeshes.forEach((m,i)=>{const h=HOOPS[i];m.visible=h.s>s-(i<P.hoop?1.5:4)&&h.s<s+150&&!menu;if(m.visible&&i==P.hoop)m.scale.setScalar(calm?1:1+Math.sin(clock*7)*.04)});
   for(const m of airs){const a=m.userData.a;m.visible=Math.abs(a[0]-s)<140;if(!m.visible)continue;for(let i=0;i<18;i++){const u=(clock*.35+i/18)%1,q=i*2.4+clock*1.5,r=a[3]*.75*((i*.37)%1*.7+.3);world(a[0]+Math.cos(q)*r,a[1]+Math.sin(q)*r,a[2]+.5+u*(H-a[2]-3),D.position);D.rotation.set(q,q*1.3,0);D.scale.setScalar(Math.sin(u*Math.PI));D.updateMatrix();m.setMatrixAt(i,D.matrix)}m.instanceMatrix.needsUpdate=true}
