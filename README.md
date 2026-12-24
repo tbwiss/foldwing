@@ -1,6 +1,6 @@
 # Foldwing
 
-A paper plane race for your phone, made with plain HTML, CSS and JavaScript. Tilt the phone to steer, fly through hoops, ride warm air, and race six rivals and the ghost of your best run. Eight courses in two themes: **First flights** (The house, Winter fair, Lost island, Big city) and **Time travel** (Dino valley, Ancient Egypt, Knights' castle, Space station). Time travel is harder, and each of its courses is longer and harder than the one before.
+A paper plane race for your phone, made with plain HTML, CSS and JavaScript. Tilt the phone to steer, fly through hoops, ride warm air, and race six rivals and the ghost of your best run. Twelve courses in three themes: **First flights** (The house, Winter fair, Lost island, Big city) and **Time travel** (Dino valley, Ancient Egypt, Knights' castle, Space station). **Museum night** (Dinosaur hall, Armoury, Planetarium, The vault). Every theme is harder than the last, and in Time travel and Museum night each course is longer and harder than the one before. In the museum, night guards shine torches across the way: a plane caught in the light loses a quarter of its speed.
 
 **Play:** https://tbwiss.github.io/foldwing/
 
@@ -69,6 +69,11 @@ js/courses/dino.js          Time travel 1: Dino valley
 js/courses/egypt.js         Time travel 2: Ancient Egypt
 js/courses/castle.js        Time travel 3: Knights' castle
 js/courses/space.js         Time travel 4: Space station
+js/courses/museum-parts.js  pieces shared by the four museum courses
+js/courses/bones.js         Museum night 1: Dinosaur hall
+js/courses/armour.js        Museum night 2: Armoury
+js/courses/planets.js       Museum night 3: Planetarium
+js/courses/vault.js         Museum night 4: The vault
 vendor/three.min.js         three.js r160
 ```
 
@@ -97,6 +102,7 @@ Everything is placed by `s` (distance along the course), `x` (across, -13 to 13)
 | `hoops` | `[s, x, y]` in flying order. Item boxes are placed between them automatically |
 | `tubes` | Shortcuts as `[from, to, x, y]`. Keep them clear of obstacles, because planes inside ignore collisions |
 | `tubeColor` | Colour of the shortcut's cage |
+| `mid` | Optional: `mid(s)` returns `[x, y]` for the item boxes. Left out, they float halfway between two hoops |
 | `build` | Function that builds the scenery |
 
 Helpers for the build function:
@@ -108,6 +114,8 @@ Helpers for the build function:
 - `roam(make, s, hs, hx, hy, path, each)` adds a solid thing that follows `path(t)`, and `rotor(...)` turning arms such as sails or spokes.
 - `slideGate(...)` makes doors that open and close, `holeWall(...)` a wall with an opening anywhere.
 - `limb(points, r0, r1, color)` draws a bent, tapering tube.
+- `torch(s, x, y, aim, length, spread, color)` is a beam of light that slows planes down. `aim(t)` is its angle: 0 points right, 1.57 up.
+- `museum.scout()` in `museum-parts.js` flies six planes through the empty course first. `museum.each`, `beside`, `over`, `mid` and `hole` then place things just outside the path they took.
 - `lineAt(s)` gives the straight line between two hoops, so you can place obstacles beside it. About 4 away is tight but fair.
 - `groundStrip`, `hall` and `wallGate` make open ground, a room and a wall with an opening.
 - `AIR.push([s, x, y, radius])` adds warm air.

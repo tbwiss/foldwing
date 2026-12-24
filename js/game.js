@@ -6,13 +6,13 @@ const store={get(k){try{return JSON.parse(localStorage.getItem('foldwing.'+k))}c
 const fmt=t=>{const d=Math.round(t*10+1e-5);return Math.floor(d/600)+':'+String(Math.floor(d/10)%60).padStart(2,'0')+'.'+d%10};
 
 // Courses come in themes. The front page has one tab per theme; each course names its theme
-const THEMES=[{id:'play',n:'First flights'},{id:'time',n:'Time travel'}];
+const THEMES=[{id:'play',n:'First flights'},{id:'time',n:'Time travel'},{id:'museum',n:'Museum night'}];
 const COURSES=[];
 
 /* ---------- Course: a curved line, everything is placed by (s along, x across, y up) ---------- */
 const W=13, H=20;
 // Everything below belongs to the course being flown; load() fills it from COURSES
-let course,LEN,END,BENDS,ROOMS,HOOPS,PX,PZ,TH,AIR,BOX,TUBES,GIFTS,chunks,root,parts,movers,hoopMeshes,airs,runs,best;
+let course,LEN,END,BENDS,ROOMS,HOOPS,PX,PZ,TH,AIR,LIGHTS,BOX,TUBES,GIFTS,chunks,root,parts,movers,hoopMeshes,airs,runs,best;
 const curv=(s,bends=BENDS)=>{for(const[a,b,d]of bends)if(s>=a&&s<b){return d*Math.PI/180/(b-a)*(1-Math.cos((s-a)/(b-a)*2*Math.PI))}return 0};
 function layLine(){PX=[];PZ=[];TH=[];let x=0,z=0,h=0;for(let i=-40;i<=END;i++){PX.push(x);PZ.push(z);TH.push(h);x+=Math.sin(h);z-=Math.cos(h);h+=curv(i)}}
 const at=s=>{const u=clamp(s+40,0,PX.length-2),i=Math.floor(u),f=u-i;return[lerp(PX[i],PX[i+1],f),lerp(PZ[i],PZ[i+1],f),lerp(TH[i],TH[i+1],f)]};
@@ -22,7 +22,7 @@ const roomAt=s=>ROOMS.find(r=>s<r.b)||ROOMS[ROOMS.length-1];
 
 const HR=3.1;
 // AIR holds warm air as s, x, y0, radius. BOX holds solids as s0,s1,x0,x1,y0,y1 and optional move(t),
-// which gives [dx,dy] or, for things that travel along the course, [dx,dy,ds]
+// which gives [dx,dy] or, for things that travel along the course, [dx,dy,ds]. A ds of -999 means it is gone for now
 const solid=(s0,s1,x0,x1,y0,y1,move)=>{const b={s0,s1,x0,x1,y0,y1,move,far:!!move&&move(0).length>2};BOX.push(b);return b};
 
 /* ---------- Flight rules ---------- */
@@ -31,7 +31,7 @@ const FOLDS=[
  {id:'glider',n:'Glider',t:'Floats, climbs easily and forgives mistakes.',cruise:24.2,turn:15,agile:5.5,sink:.7,wing:1.35,len:.92},
  {id:'stunt',n:'Stunt',t:'Snaps through corners, slower on the straights.',cruise:24.8,turn:19,agile:9,sink:1.7,wing:1.02,len:.88}];
 const DT=1/60, TR=2.4; // TR: radius of a shortcut
-const fresh=f=>({f,t:0,s:0,x:0,y:8,v:20,vx:0,vy:0,roll:0,pit:0,hoop:0,got:0,combo:0,best:0,hits:0,hitAt:-9,air:false,ev:null,tube:null,stun:0,shield:false,safe:0,item:null,draft:0});
+const fresh=f=>({f,t:0,s:0,x:0,y:8,v:20,vx:0,vy:0,roll:0,pit:0,hoop:0,got:0,combo:0,best:0,hits:0,hitAt:-9,air:false,ev:null,tube:null,stun:0,shield:false,safe:0,item:null,draft:0,seenAt:-9});
 // Hitting something. A paper clip takes the first knock
 function bump(p){
   if(p.t-p.hitAt>1&&p.t>p.safe){if(p.shield){p.shield=false;p.safe=p.t+1;p.ev='saved'}else{p.hits++;p.combo=0;p.ev='hit'}}
@@ -47,6 +47,8 @@ function step(p,ix,iy){
   p.vy+=(p.pit*12*lift-f.sink-p.vy)*DT*5;
   p.air=AIR.some(a=>(p.s-a[0])**2+(p.x-a[1])**2<a[3]**2&&p.y>a[2]);
   if(p.air){p.vy+=30*DT;p.v+=11*DT}
+  // caught in a torch beam: the plane loses a quarter of its speed
+  if(!p.tube&&p.t-p.seenAt>1.6&&LIGHTS.some(f=>f(p))){p.seenAt=p.t;p.v*=.75;p.ev='seen'}
   p.v+=((f.cruise-p.v)*(p.v<17?1.3:.42)-p.vy*.5)*DT;
   if(p.tube)p.v+=55*DT;
   p.v=clamp(p.v,5,p.tube?62:48);
@@ -65,7 +67,7 @@ function step(p,ix,iy){
     if(s0<q.s0)bump(p);p.x=q.x+dx/d*(TR+.8);p.y=q.y+dy/d*(TR+.8)}
   if(!p.tube)for(const b of BOX){
     if(!b.far&&(p.s<b.s0-.8||p.s>b.s1+.5))continue;
-    const m=b.move?b.move(p.t):[0,0];if(b.far&&(p.s<b.s0+m[2]-.8||p.s>b.s1+m[2]+.5))continue;
+    const m=b.move?b.move(p.t):[0,0];if(b.far&&(m[2]<-900||p.s<b.s0+m[2]-.8||p.s>b.s1+m[2]+.5))continue;
     const a0=b.x0+m[0]-.55,a1=b.x1+m[0]+.55,c0=b.y0+m[1]-.3,c1=b.y1+m[1]+.35;
     if(p.x<a0||p.x>a1||p.y<c0||p.y>c1)continue;
     bump(p);
@@ -155,7 +157,7 @@ const lineAt=s=>{let i=0;while(i<HOOPS.length-2&&HOOPS[i+1].s<s)i++;const a=HOOP
 function fuse(g){const o=[{p:[],c:[],m:flat},{p:[],c:[],m:lit}];for(const m of[...g.children]){m.updateMatrix();const q=(m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone()).applyMatrix4(m.matrix),a=q.attributes.position,b=o[m.material.isMeshBasicMaterial?1:0],k=m.material.color;for(let i=0;i<a.count;i++){b.p.push(a.getX(i),a.getY(i),a.getZ(i));b.c.push(k.r,k.g,k.b)}g.remove(m);m.geometry.dispose();m.material.dispose()}
   for(const b of o)if(b.p.length){const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3));q.setAttribute('color',new THREE.Float32BufferAttribute(b.c,3));q.computeVertexNormals();g.add(new THREE.Mesh(q,b.m))}return g}
 // A solid thing that moves. path(t) gives [x, y] or [x, y, how far along the course]; half sizes hs, hx, hy. each(t,g) animates it
-const roam=(make,s,hs,hx,hy,path,each)=>{const g=new THREE.Group();make(g);fuse(g);const q=path(0);mover(g,s,q[0],q[1],t=>{const p=path(t),z=clamp(s+(p[2]||0),-39,END-1);world(z,p[0],p[1],g.position);if(p.length>2){g.rotation.y=-at(z)[2];g.visible=p[2]>-900}each?.(t,g)});if(hs)solid(s-hs,s+hs,-hx,hx,-hy,hy,path);return g};
+const roam=(make,s,hs,hx,hy,path,each)=>{const g=new THREE.Group();make(g);fuse(g);const q=path(0);mover(g,s,q[0],q[1],t=>{const p=path(t),z=clamp(s+(p[2]||0),-39,END-1);world(z,p[0],p[1],g.position);g.rotation.y=-at(z)[2];if(p.length>2)g.visible=p[2]>-900;each?.(t,g)});if(hs)solid(s-hs,s+hs,-hx,hx,-hy,hy,path);return g};
 // Arms turning around a middle point, like sails or spokes. rs: distances from the middle that are solid, w: half their width
 const rotor=(make,s,x,y,n,rs,w,speed,ph=0)=>{const a=t=>t*speed+ph;roam(make,s,0,0,0,()=>[x,y],(t,g)=>{g.rotation.z=a(t)});for(let i=0;i<n;i++)for(const r of rs)solid(s-.8,s+.8,-w,w,-w,w,t=>{const b=a(t)+i*6.2832/n;return[x+Math.cos(b)*r,y+Math.sin(b)*r]})};
 // Two panels, 14 wide and 20 high, that open and close around cx. The gap to each side goes from lo to hi
@@ -185,6 +187,10 @@ const mover=(o,s,x,y,fn)=>{place(o,s,x,y);root.add(o);movers.push({o,s,x,y,fn});
 const swingLamp=(s,x,c,ph,amp,L=11,k=1)=>{const g=new THREE.Group();const rod=new THREE.Mesh(cyl(.09,L),mat('#23305e'));rod.position.y=-L/2;const sh=new THREE.Mesh(cone(2.2,2.4,14),mat(c));sh.position.y=-L;const bl=new THREE.Mesh(ball(.8),new THREE.MeshBasicMaterial({color:'#fff3b0'}));bl.position.y=-L-1.1*k;sh.scale.setScalar(k);bl.scale.setScalar(k);g.add(rod,sh,bl);
   const ang=t=>amp*Math.sin(t*1.5+ph);mover(g,s,x,H,t=>{g.rotation.z=ang(t)});
   solid(s-1.6*k,s+1.6*k,-1.7*k,1.7*k,-1.4*k,k,t=>[x+Math.sin(ang(t))*L,H-Math.cos(ang(t))*L])};
+// A beam of light that sweeps across the course. aim(t) is its angle: 0 points right, 1.57 up. spread is how fast it widens
+const torch=(s,x,y,aim,L=27,spread=.13,color='#ffeeb0')=>{const g=new THREE.Group();for(const[k,o]of[[1,.2],[.55,.24]]){const c=new THREE.ConeGeometry(L*spread*k,L,16,1,true);c.translate(0,-L/2,0);c.rotateZ(Math.PI/2);g.add(new THREE.Mesh(c,new THREE.MeshBasicMaterial({color,transparent:true,opacity:o,depthWrite:false,blending:THREE.AdditiveBlending,fog:false})))}
+  const b=part(g,cyl(.3,1.6,.5,8),'#3a3f52',-.5,0,0,0,0,-Math.PI/2);b.renderOrder=0;mover(g,s,x,y,t=>{g.rotation.z=aim(t)});
+  LIGHTS.push(p=>{const ds=p.s-s;if(Math.abs(ds)>L*spread+1)return false;const a=aim(p.t),dx=p.x-x,dy=p.y-y,l=dx*Math.cos(a)+dy*Math.sin(a),w=dy*Math.cos(a)-dx*Math.sin(a);return l>1&&l<L&&w*w+ds*ds<(l*spread+.3)**2})};
 // Hoops
 const hoopGeo=tor(HR,.24), fleck=new THREE.PlaneGeometry(.28,.5), fm=new THREE.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:.75,side:THREE.DoubleSide,fog:false});
 // Wind streaks
@@ -442,14 +448,14 @@ $('copy').onclick=async()=>{const t=shareText()+' '+link();try{await navigator.c
 function load(c){
   if(root){scene.remove(root);root.traverse(o=>{if(o.geometry&&![hoopGeo,fleck,giftGeo].includes(o.geometry))o.geometry.dispose();if(o.material&&![flat,lit,fm,giftMat].includes(o.material))o.material.dispose()})}
   course=c;LEN=c.len;END=LEN+160;BENDS=c.bends;ROOMS=c.rooms;HOOPS=c.hoops.map(([s,x,y])=>({s,x,y}));
-  AIR=[];BOX=[];TUBES=(c.tubes||[]).map(([s0,s1,x,y])=>({s0,s1,x,y}));balls=[];rings=[];chunks={};movers=[];parts=[];root=new THREE.Group();scene.add(root);seed=7;layLine();c.build();TUBES.forEach(q=>drawTube(q,c.tubeColor||'#23305e'));
+  AIR=[];LIGHTS=[];BOX=[];TUBES=(c.tubes||[]).map(([s0,s1,x,y])=>({s0,s1,x,y}));balls=[];rings=[];chunks={};movers=[];parts=[];root=new THREE.Group();scene.add(root);seed=7;layLine();c.build();TUBES.forEach(q=>drawTube(q,c.tubeColor||'#23305e'));
   for(const k in chunks){const q=chunks[k],g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(q.p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(q.c,3));
     const m=new THREE.Mesh(g,q.glow?lit:flat);m.frustumCulled=false;m.userData.s=q.s;root.add(m);parts.push(m)}
   chunks={};
   hoopMeshes=HOOPS.map(h=>{const m=new THREE.Mesh(hoopGeo,new THREE.MeshBasicMaterial({color:'#ffe14d'}));place(m,h.s,h.x,h.y);root.add(m);return m});
   airs=AIR.map(a=>{const m=new THREE.InstancedMesh(fleck,fm,18);m.frustumCulled=false;m.userData={a,s:a[0]};root.add(m);return m});
-  // gifts float halfway between two hoops
-  GIFTS=[];for(let i=4;i<HOOPS.length-3;i+=5){const a=HOOPS[i],b=HOOPS[i+1],s=(a.s+b.s)/2,m=new THREE.Mesh(giftGeo,giftMat),g={s,x:(a.x+b.x)/2,y:(a.y+b.y)/2,m};place(m,s,g.x,g.y);root.add(m);GIFTS.push(g)}
+  // gifts float halfway between two hoops, or where the course's mid(s) puts them
+  GIFTS=[];for(let i=4;i<HOOPS.length-3;i+=5){const a=HOOPS[i],b=HOOPS[i+1],s=(a.s+b.s)/2,m=new THREE.Mesh(giftGeo,giftMat),[x,y]=c.mid?c.mid(s):[(a.x+b.x)/2,(a.y+b.y)/2],g={s,x,y,m};place(m,s,g.x,g.y);root.add(m);GIFTS.push(g)}
   if(ghost)scene.remove(ghost);ghost=null;
   runs=RIVALS.map(newRival);best=readBest(c);duel=challenge&&challenge.id==c.id?challenge:null;
   const f=ROOMS[0];scene.fog.color.set(f.fog);document.body.style.background=f.fog;describe();camS=null;
@@ -485,7 +491,7 @@ function begin(){
   if(duel){duelPlane=plane(FOLDS.find(f=>f.id==duel.f),'#ffd23c');scene.add(duelPlane);duelTag??=tag(duel.n,'#ffd23c')}
   $('bDuel').hidden=!duel;
   if(best&&!duel){ghost=plane(FOLDS.find(f=>f.id==best.f)||fold,'#7fd0ff',true);scene.add(ghost)}
-  $('bGhost').hidden=!best||!!duel;camS=null;awake();lastRoom=null;lastN=0;hints=[...HINTS];windStart();
+  $('bGhost').hidden=!best||!!duel;camS=null;awake();lastRoom=null;lastN=0;hints=[...HINTS];if(LIGHTS.length)hints.splice(3,0,[106,()=>'Stay out of the torchlight']);windStart();
 }
 $('go').onclick=async()=>{audio();
   if(control=='drag'||tiltGone){mode='drag';extra='';begin();return}
@@ -582,6 +588,7 @@ function tick(){ // one fixed step of the race
   if(P.ev=='hoop')tone(440*2**([0,2,4,7,9,12,14,16][Math.min(7,P.combo-1)]/12),.22);
   if(P.ev=='tube'){say(tr('Shortcut!'),1);tone(300,.5,'triangle',.14,1200)}
   if(P.ev=='saved'){say(tr('Paper clip saved you'),1.2);tone(900,.2,'triangle',.14,500)}
+  if(P.ev=='seen'){say(tr('Caught in the light!'),1.1);tone(760,.3,'triangle',.13,420)}
   if(P.ev=='hit'){tone(140,.2,'square',.12,60);shake=.45;try{navigator.vibrate?.(60)}catch(e){}}
   const q=tubeHints<3&&TUBES.find(q=>q.s0-P.s>40&&q.s0-P.s<75);if(q&&q!=hinted){hinted=q;store.set('tubesSeen',++tubeHints);say(tr('Green ring ahead: a shortcut'),1.6)}
   const r=roomAt(P.s);if(r!=lastRoom){if(lastRoom)say(tr(r.n),1.5);lastRoom=r}
@@ -604,4 +611,4 @@ function frame(now){
 }
 function start(){castRivals();if(isLink()){challenge=unpackRun(location.hash.slice(1));if(!challenge)extra='That challenge link is incomplete. Ask for it again.'}
   load(COURSES.find(c=>c.id==(challenge?.id||store.get('course')))||COURSES[0]);dress();drawAll();ready=true;requestAnimationFrame(frame)}
-window.foldwing={step,pilot,fresh,FOLDS,COURSES,load,get boxes(){return BOX},get tubes(){return TUBES},get gifts(){return GIFTS},get rooms(){return ROOMS},RIVALS,newRival,flyRival,finishTime,use,whack,setFeel,FEEL,input,W,H,get balls(){return balls},packRun,unpackRun,sample,get best(){return best},get duel(){return duel},get control(){return control},setLang,get runs(){return runs},get gust(){return gust&&gust.id},get audio(){return AC},get P(){return P},set auto(v){input=()=>pilot(P,v)},draw,begin,tick,go(){state='fly'},tilt,onTilt,level,info:()=>({calls:R.info.render.calls,tris:R.info.render.triangles,state,mode})};
+window.foldwing={step,pilot,fresh,FOLDS,COURSES,load,get boxes(){return BOX},get lights(){return LIGHTS},get tubes(){return TUBES},get gifts(){return GIFTS},get rooms(){return ROOMS},RIVALS,newRival,flyRival,finishTime,use,whack,setFeel,FEEL,input,W,H,get balls(){return balls},packRun,unpackRun,sample,get best(){return best},get duel(){return duel},get control(){return control},setLang,get runs(){return runs},get gust(){return gust&&gust.id},get audio(){return AC},get P(){return P},set auto(v){input=()=>pilot(P,v)},draw,begin,tick,go(){state='fly'},tilt,onTilt,level,info:()=>({calls:R.info.render.calls,tris:R.info.render.triangles,state,mode})};
