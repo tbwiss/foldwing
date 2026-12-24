@@ -27,7 +27,7 @@ A paper plane race for your phone, made with plain HTML, CSS and JavaScript. Til
 - On an iPhone, the game plays sound even in silent mode, and pauses other music while its own sound is on. Use the speaker button to mute it.
 - Lock screen rotation on your phone, because rotating the screen pauses the race.
 
-After a race, **Challenge a friend** makes a link with your best flight on that course packed inside it. Whoever opens it races against your plane. No server is involved.
+After a race, **Challenge a friend** makes a link with your best flight on that course packed inside it. Whoever opens it races against your plane. No server is involved. The link is about 250 characters long. Links in the first, longer format (`#c1`) still open.
 
 Best times and ghosts are stored in the browser (`localStorage`), so they stay on that device.
 

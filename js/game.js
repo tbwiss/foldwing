@@ -13,7 +13,7 @@ const COURSES=[];
 const W=13, H=20;
 // Everything below belongs to the course being flown; load() fills it from COURSES
 let course,LEN,END,BENDS,ROOMS,HOOPS,PX,PZ,TH,AIR,BOX,TUBES,GIFTS,chunks,root,parts,movers,hoopMeshes,airs,runs,best;
-const curv=s=>{for(const[a,b,d]of BENDS)if(s>=a&&s<b){return d*Math.PI/180/(b-a)*(1-Math.cos((s-a)/(b-a)*2*Math.PI))}return 0};
+const curv=(s,bends=BENDS)=>{for(const[a,b,d]of bends)if(s>=a&&s<b){return d*Math.PI/180/(b-a)*(1-Math.cos((s-a)/(b-a)*2*Math.PI))}return 0};
 function layLine(){PX=[];PZ=[];TH=[];let x=0,z=0,h=0;for(let i=-40;i<=END;i++){PX.push(x);PZ.push(z);TH.push(h);x+=Math.sin(h);z-=Math.cos(h);h+=curv(i)}}
 const at=s=>{const u=clamp(s+40,0,PX.length-2),i=Math.floor(u),f=u-i;return[lerp(PX[i],PX[i+1],f),lerp(PZ[i],PZ[i+1],f),lerp(TH[i],TH[i+1],f)]};
 const world=(s,x,y,v=new THREE.Vector3())=>{const[a,b,h]=at(s);return v.set(a+Math.cos(h)*x,y,b+Math.sin(h)*x)};
@@ -380,33 +380,54 @@ const sample=(run,t)=>{const u=t/(REC*DT),i=Math.min(run.r.length-1,Math.floor(u
 const timeAt=(run,s)=>{if(!run.r.length)return 0;let a=0,b=run.r.length-1;while(b-a>1){const m=(a+b)>>1;run.r[m][0]<s?a=m:b=m}const p=run.r[a],q=run.r[b];return(a+clamp((s-p[0])/((q[0]-p[0])||1),0,1))*REC*DT};
 
 /* ---------- Challenge link ----------
-   A finished flight packed into the link itself: #c1.course.fold.name.data
-   data: time in race ticks of 1/60 s (2 bytes), then every 0.4 s: distance flown, across, up, roll (1 byte each) */
+   A finished flight packed into the link itself: #c2.course.fold.name.data (fold: its first letter)
+   data: base64 letters, read as a row of bits. A check letter, the time in race ticks of 1/60 s (16 bits), then
+   distance flown, across and up, each as a list of points NODE seconds apart. The first links, #c1, still open too */
 const SITE=location.origin+location.pathname; // where challenge links lead
-const GAP=4; // trail points (0.1 s each) per packed point
+const isLink=()=>/^#c[12]\./.test(location.hash);
 const cleanName=n=>[...String(n).replace(/[.\p{C}]/gu,'').trim()].slice(0,14).join('');
+const B64='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',NODE=.6,FINE=[.8,.5,.5]; // FINE: smallest step along, across, up
+const checkLetter=(id,data)=>{let h=7;for(const c of id+data)h=(h*31+c.charCodeAt(0))%65521;return B64[h%64]};
+// Points change little from one to the next, so only the change is kept (order 1), or the change of the change (order 2).
+// Small numbers take few bits: n>>k ones, a zero, then the k lowest bits
+const changes=(v,o)=>{for(;o;o--)v=v.map((q,i)=>i?q-v[i-1]:q);return v},sums=(v,o)=>{for(;o;o--){let s=0;v=v.map(q=>s+=q)}return v};
 function packRun(run,name){
-  const step=GAP*REC*DT,n=Math.floor(run.t/step+1e-6),b=[];let s=0;const T=Math.round(run.t/DT);b.push(T>>8,T&255);
-  for(let i=1;i<=n;i++){const[S,x,y,roll]=sample(run,i*step),ds=clamp(Math.round((S-s)*9),0,255);s+=ds/9;b.push(ds,clamp(Math.round(x*9)+128,0,255),clamp(Math.round(y*12),0,255),clamp(Math.round(roll*100)+128,0,255))}
-  return'c1.'+course.id+'.'+run.f+'.'+encodeURIComponent(cleanName(name)||'A friend')+'.'+btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+  const T=Math.round(run.t/DT),n=Math.ceil(T*DT/NODE),num=(v,l)=>v.toString(2).padStart(l,'0');let bits=num(T,16);
+  FINE.forEach((fine,j)=>{const v=[];for(let i=0;i<=n;i++)v.push(Math.round((i==n&&!j?course.len:sample(run,run.t*i/n)[j])/fine));let least=null;
+    for(const o of[1,2])for(let k=0;k<8;k++){let w=num(o-1,1)+num(k,3);for(const q of changes(v,o)){const z=q<0?-2*q-1:2*q;w+='1'.repeat(z>>k)+'0'+(k?num(z&((1<<k)-1),k):'')}if(!least||w.length<least.length)least=w}bits+=least});
+  let data='';for(let i=0;i<bits.length;i+=6)data+=B64[parseInt(bits.slice(i,i+6).padEnd(6,'0'),2)];
+  return'c2.'+course.id+'.'+run.f[0]+'.'+encodeURIComponent(cleanName(name)||'A friend')+'.'+checkLetter(course.id,data)+data}
+// Smooth curve through points that are gap trail points apart, back to one trail point every 0.1 s
+function smoothRun(p,gap,t){const r=[],at=i=>p[clamp(i,0,p.length-1)];for(let k=0;k*REC*DT<t;k++){const u=k/gap,i=Math.floor(u),w=u-i,A=at(i-1),B=at(i),C=at(i+1),D=at(i+2);
+    r.push(B.map((o,j)=>j?.5*(2*o+(C[j]-A[j])*w+(2*A[j]-5*o+4*C[j]-D[j])*w*w+(3*o-A[j]-3*C[j]+D[j])*w*w*w):lerp(o,C[j],w)))}return r}
 // Links can come from anyone, so everything is checked. Returns null if it isn't a valid flight
 function unpackRun(text){try{
-  if(text.length>6000)return null;const[v,id,f,name,data]=text.split('.'),c=COURSES.find(c=>c.id==id);
-  if(v!='c1'||!c||!FOLDS.some(o=>o.id==f)||!data)return null;
-  const b=[...atob(data.replace(/-/g,'+').replace(/_/g,'/'))].map(o=>o.charCodeAt(0)),t=(b[0]*256+b[1])*DT,step=GAP*REC*DT,n=Math.floor(t/step+1e-6);
+  if(text.length>6000)return null;const[v,id,f,name,data]=text.split('.'),c=COURSES.find(c=>c.id==id),fold=FOLDS.find(o=>v=='c1'?o.id==f:o.id[0]==f);
+  if(!c||!fold||!data)return null;const run=v=='c1'?unpack1(data,c):v=='c2'?unpack2(data,c,fold):null;
+  return run&&{...run,f:fold.id,id,n:cleanName(decodeURIComponent(name))||'A friend'}
+}catch(e){return null}}
+function unpack2(data,c,fold){
+  if(checkLetter(c.id,data.slice(1))!=data[0])return null;
+  let i=6;const size=data.length*6,bit=()=>{if(i>=size)throw 0;const b=B64.indexOf(data[i/6|0]);if(b<0)throw 0;return b>>5-i++%6&1},num=l=>{let q=0;while(l--)q=q*2+bit();return q};
+  const t=num(16)*DT,n=Math.ceil(t/NODE);if(!(t>15&&t<400))return null;
+  const axes=FINE.map(fine=>{const o=num(1)+1,k=num(3),v=[];for(let i=0;i<=n;i++){let z=0;while(bit())z++;z=z*(1<<k)+num(k);v.push(z&1?-(z+1)/2:z/2)}return sums(v,o).map(q=>q*fine)});
+  if(size-i>5||Math.abs(axes[0][n]-c.len)>2)return null;axes[0][n]=c.len;
+  const p=axes[0].map((s,i)=>[i?s:0,clamp(axes[1][i],-W,W),clamp(axes[2][i],0,H),0]);for(let i=1;i<=n;i++)if(p[i][0]<p[i-1][0])return null;
+  // the plane leans to move sideways, and to hold its line in a bend
+  const r=smoothRun(p,t/n/(REC*DT),t);r.push([...p[n]]);r.forEach((q,i)=>{const a=r[Math.max(0,i-2)],b=r[Math.min(r.length-1,i+2)];const v=(b[0]-a[0])/.4;q[3]=clamp(((b[1]-a[1])/.4+curv(q[0],c.bends)*v*v*.36)/fold.turn,-1,1)});
+  return{t,r}}
+// The first format: time (2 bytes), then every 0.4 s: distance flown, across, up, roll (1 byte each)
+function unpack1(data,c){
+  const GAP=4,b=[...atob(data.replace(/-/g,'+').replace(/_/g,'/'))].map(o=>o.charCodeAt(0)),t=(b[0]*256+b[1])*DT,step=GAP*REC*DT,n=Math.floor(t/step+1e-6);
   if(!(t>15&&t<400)||(b.length-2)%4||Math.abs((b.length-2)/4-n)>1)return null;
   const p=[[0,0,8,0]];let s=0;for(let i=2;i<b.length;i+=4){s+=b[i]/9;p.push([s,(b[i+1]-128)/9,b[i+2]/12,(b[i+3]-128)/100])}
   if(s>c.len+30||s<c.len-40)return null;
   const end=p[p.length-1],rest=t-(p.length-1)*step;p.push([Math.max(end[0],c.len+(c.len-end[0])*(step/Math.max(rest,.02)-1)),end[1],end[2],0]);
-  // smooth curve through the packed points, back to one point every 0.1 s
-  const r=[],at=i=>p[clamp(i,0,p.length-1)];for(let k=0;k*REC*DT<t;k++){const u=k/GAP,i=Math.floor(u),w=u-i,A=at(i-1),B=at(i),C=at(i+1),D=at(i+2);
-    r.push(B.map((o,j)=>j?.5*(2*o+(C[j]-A[j])*w+(2*A[j]-5*o+4*C[j]-D[j])*w*w+(3*o-A[j]-3*C[j]+D[j])*w*w*w):lerp(o,C[j],w)))}
-  r.push([c.len,end[1],end[2],0]);
-  return{t,f,r,id,n:cleanName(decodeURIComponent(name))||'A friend'}
-}catch(e){return null}}
+  const r=smoothRun(p,GAP,t);r.push([c.len,end[1],end[2],0]);
+  return{t,r}}
 let challenge=null, duel=null; // challenge: from the link. duel: the same, while its course is loaded
 let duelPlane=null, duelTag=null;
-addEventListener('hashchange',()=>{if(location.hash.startsWith('#c1.'))location.reload()});
+addEventListener('hashchange',()=>{if(isLink())location.reload()});
 const esc=t=>String(t).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
 const shareText=()=>tr('I flew {0} in {1}. Can you beat me?',tr(course.n),fmt(best.t));
 function openSend(){$('who').value=store.get('name')||'';$('sent').textContent='';$('share').hidden=!navigator.share;$('copy').className=navigator.share?'alt':'go';show('send')}
@@ -581,6 +602,6 @@ function frame(now){
   if(state!='menu'&&state!='done')hud();
   draw(dt);
 }
-function start(){castRivals();if(location.hash.startsWith('#c1.')){challenge=unpackRun(location.hash.slice(1));if(!challenge)extra='That challenge link is incomplete. Ask for it again.'}
+function start(){castRivals();if(isLink()){challenge=unpackRun(location.hash.slice(1));if(!challenge)extra='That challenge link is incomplete. Ask for it again.'}
   load(COURSES.find(c=>c.id==(challenge?.id||store.get('course')))||COURSES[0]);dress();drawAll();ready=true;requestAnimationFrame(frame)}
 window.foldwing={step,pilot,fresh,FOLDS,COURSES,load,get boxes(){return BOX},get tubes(){return TUBES},get gifts(){return GIFTS},get rooms(){return ROOMS},RIVALS,newRival,flyRival,finishTime,use,whack,setFeel,FEEL,input,W,H,get balls(){return balls},packRun,unpackRun,sample,get best(){return best},get duel(){return duel},get control(){return control},setLang,get runs(){return runs},get gust(){return gust&&gust.id},get audio(){return AC},get P(){return P},set auto(v){input=()=>pilot(P,v)},draw,begin,tick,go(){state='fly'},tilt,onTilt,level,info:()=>({calls:R.info.render.calls,tris:R.info.render.triangles,state,mode})};
